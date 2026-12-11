@@ -1,0 +1,21 @@
+{{define "nav"}}
+<header class="site-header inline-header">
+  <div class="top wrap">
+    <a class="brand" href="{{home .Lang}}"><img class="company-logo" src="{{asset "/img/logo-variant/company-logo-nav-128.png"}}" width="64" height="64" alt="{{.Site.Name}} · {{t .Lang "home"}}"></a>
+    <nav id="site-nav">
+      {{range $i, $item := firstMenu .}}
+        {{if .Children}}
+        <div class="menu-item">
+          <a class="menu-link" href="{{.URL}}">{{.Label}}</a>
+          <button class="menu-dropdown-toggle" type="button" aria-label="{{.Label}} {{t $.Lang "submenu_label"}}" aria-expanded="false" aria-controls="nav-sub-{{$i}}"><b>⌄</b></button>
+          <div class="dropdown" id="nav-sub-{{$i}}">{{range .Children}}<a href="{{.URL}}">{{.Label}}</a>{{end}}</div>
+        </div>
+        {{else}}<a href="{{.URL}}">{{.Label}}</a>{{end}}
+      {{end}}
+    </nav>
+    <a class="header-cta" href="{{typeURL .Lang "quote"}}">{{t .Lang "hero_cta"}}</a>
+    <div class="lang-switch">{{$current := .Lang}}{{range .Langs}}{{if eq .Code $current}}<span class="current">{{.Label}}</span>{{else}}{{$target := home .Code}}{{$code := .Code}}{{range $.Meta.HrefLangs}}{{if eq .Lang $code}}{{$target = .URL}}{{end}}{{end}}<a href="{{$target}}">{{.Label}}</a>{{end}}{{end}}</div>
+    <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="{{t .Lang "menu_label"}}">☰</button>
+  </div>
+</header>
+{{end}}

@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -34,6 +36,24 @@ type SiteInfo struct {
 	Description string
 }
 
+// ContactInfo 悬浮联系条所需数据（来自 RuntimeConfig 快照，空值即隐藏入口）。
+// Href/URL 字段用 template.URL：其协议已在 runtime 层按白名单校验（tel:/mailto:/https），
+// 显式标记可避免 html/template 将 tel:/mailto: 误判为不安全并替换为 #ZgotmplZ。
+type ContactInfo struct {
+	Phone        string
+	PhoneHref    template.URL
+	PhoneEnabled bool
+	Email        string
+	EmailHref    template.URL
+	EmailEnabled bool
+	WhatsAppURL  template.URL
+	WhatsAppEn   bool
+	WechatQR     string
+	WechatQREn   bool
+	Address      string
+	CompanyName  string
+}
+
 // MenuItem 渲染就绪的导航项。
 type MenuItem struct {
 	Label    string     `json:"label"`
@@ -49,55 +69,76 @@ type Menu struct {
 
 // CategoryInfo 子分类导航项。
 type CategoryInfo struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	Slug string `json:"slug"`
-	URL  string `json:"url"`
+	Position    int    `json:"position,omitempty"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	URL         string `json:"url"`
+	Description string `json:"description,omitempty"`
+	Cover       string `json:"cover,omitempty"`
 }
 
 type Data struct {
-	Site     SiteInfo
-	Lang     string
-	Langs    []i18n.Lang
-	Entry    *content.Entry
-	Items    []content.Entry
-	Total    int
-	Page     int
-	PerPage  int
-	TypeName string
+	Blocks          map[string]content.Entry
+	ProductOverview bool
+	CategoryTrail   []CategoryInfo
+	Site            SiteInfo
+	Contact         ContactInfo
+	Lang            string
+	Langs           []i18n.Lang
+	Entry           *content.Entry
+	Items           []content.Entry
+	Total           int
+	Page            int
+	PerPage         int
+	TypeName        string
+	// BasePath 列表页的分页基路径（不含语言前缀），如 "/article"、"/category/products/chopper"。
+	// pagerURL 据此生成 /<BasePath>/page/N；为空时回退 "/" + TypeName（兼容旧行为）。
+	BasePath string
 	Meta     seo.Meta
 	Menus    []Menu `json:"menus"`
 
-	EntryCategory    string          `json:"entry_category"`
-	SubCategories    []CategoryInfo  `json:"sub_categories"`
-	EntryCategoryURL string          `json:"entry_category_url"`
-	Products         []content.Entry `json:"products"` // 首页产品中心（分类聚合）
-	News             []content.Entry `json:"news"`     // 首页新闻动态（分类聚合）
+	// CategoryDescription 分类页顶部的系列简介（分类归档页用，按语言取 description/description_en）。
+	CategoryDescription string          `json:"category_description"`
+	EntryCategory       string          `json:"entry_category"`
+	SubCategories       []CategoryInfo  `json:"sub_categories"`
+	EntryCategoryURL    string          `json:"entry_category_url"`
+	Products            []content.Entry `json:"products"` // 首页产品中心（分类聚合）
+	// ProductCategories 首页产品中心展示的品类卡片（顶级产品分类的子分类，按分类顺序）。
+	ProductCategories []CategoryInfo `json:"product_categories"`
+	// IndustryCategories 首页「您的行业」卡片：行业分类的子分类，封面取自该分类下
+	// 已发布文章的 cover 字段，后台换图后前台自动跟随，无需改模板。
+	IndustryCategories []CategoryInfo  `json:"industry_categories"`
+	News               []content.Entry `json:"news"` // 首页新闻动态（分类聚合）
 }
 
 type Config struct {
-	Name      string            `yaml:"name"`
-	Version   string            `yaml:"version"`
-	Templates map[string]string `yaml:"templates"`
-	Partials  []string          `yaml:"partials"`
-	TypeMap   map[string]string `yaml:"type_map"`
-	Fields    []string          `yaml:"fields"`
-	Locales   map[string]string `yaml:"locales"`
+	PageBlocks map[string]string `yaml:"page_blocks"`
+	Name       string            `yaml:"name"`
+	Version    string            `yaml:"version"`
+	Templates  map[string]string `yaml:"templates"`
+	Partials   []string          `yaml:"partials"`
+	TypeMap    map[string]string `yaml:"type_map"`
+	Fields     []string          `yaml:"fields"`
+	Locales    map[string]string `yaml:"locales"`
 }
 
 type Theme struct {
-	Name      string
-	Version   string
-	Dir       string
-	Templates map[string]string
-	Partials  []string
-	TypeMap   map[string]string
-	Locales   map[string]map[string]string
-	reg       *i18n.Registry
-	funcs     template.FuncMap
-	cache     map[string]*template.Template
-	mu        sync.Mutex
-	loadedAt  time.Time
+	PageBlocks map[string]string
+	Name       string
+	Version    string
+	Dir        string
+	Templates  map[string]string
+	Partials   []string
+	TypeMap    map[string]string
+	Locales    map[string]map[string]string
+	reg        *i18n.Registry
+	funcs      template.FuncMap
+	cache      map[string]*template.Template
+	mu         sync.Mutex
+	signature  string
+	checkedAt  time.Time
+	watch      []string
 	// entryCatURL 由 server 注入，把 entry 解析为其分类归档 URL；nil 时模板回退详情页。
 	entryCatURL func(lang string, e content.Entry) string
 }
@@ -127,47 +168,46 @@ func (l *Loader) SetEntryCategoryURL(fn func(lang string, e content.Entry) strin
 }
 
 func (l *Loader) Get(name string) (*Theme, error) {
-	if !l.debug {
-		l.mu.Lock()
-		th, ok := l.cache[name]
-		l.mu.Unlock()
-		if ok {
-			return th, nil
-		}
-		return l.Load(name)
-	}
-	// debug 热重载：mtime 变更则重载
 	l.mu.Lock()
-	th, ok := l.cache[name]
-	l.mu.Unlock()
-	if ok {
-		mod, err := latestModTime(filepath.Join(l.ThemesDir, name))
-		if err != nil || !mod.After(th.loadedAt) {
+	defer l.mu.Unlock()
+	if th := l.cache[name]; th != nil {
+		if !l.debug && time.Since(th.checkedAt) < time.Second {
 			return th, nil
 		}
+		th.checkedAt = time.Now()
+		if fileSignature(th.watch) == th.signature {
+			return th, nil
+		}
+		next, err := l.load(name)
+		if err != nil {
+			slog.Warn("主题更新失败，继续使用上一版本", "theme", name, "error", err)
+			return th, nil
+		}
+		return next, nil
 	}
-	return l.Load(name)
+	return l.load(name)
 }
 
-// latestModTime 返回主题目录下 theme.yaml 与 templates/ 下文件的最大 ModTime。
-func latestModTime(dir string) (time.Time, error) {
-	var latest time.Time
-	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
+// 仅检查配置和它实际引用的文件，不遍历图片等静态资源。
+func fileSignature(paths []string) string {
+	var s strings.Builder
+	for _, p := range paths {
+		if st, err := os.Stat(p); err == nil {
+			fmt.Fprintf(&s, "%d:%d;", st.ModTime().UnixNano(), st.Size())
+		} else {
+			s.WriteString("missing;")
 		}
-		if info.IsDir() {
-			return nil
-		}
-		if info.ModTime().After(latest) {
-			latest = info.ModTime()
-		}
-		return nil
-	})
-	return latest, err
+	}
+	return s.String()
 }
 
 func (l *Loader) Load(name string) (*Theme, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.load(name)
+}
+
+func (l *Loader) load(name string) (*Theme, error) {
 	dir := filepath.Join(l.ThemesDir, name)
 	data, err := os.ReadFile(filepath.Join(dir, "theme.yaml"))
 	if err != nil {
@@ -178,14 +218,15 @@ func (l *Loader) Load(name string) (*Theme, error) {
 		return nil, fmt.Errorf("解析主题 %q 配置: %w", name, err)
 	}
 	th := &Theme{
-		Name:      name,
-		Version:   cfg.Version,
-		Dir:       dir,
-		Templates: cfg.Templates,
-		Partials:  cfg.Partials,
-		TypeMap:   cfg.TypeMap,
-		Locales:   map[string]map[string]string{},
-		cache:     map[string]*template.Template{},
+		Name:       name,
+		PageBlocks: cfg.PageBlocks,
+		Version:    cfg.Version,
+		Dir:        dir,
+		Templates:  cfg.Templates,
+		Partials:   cfg.Partials,
+		TypeMap:    cfg.TypeMap,
+		Locales:    map[string]map[string]string{},
+		cache:      map[string]*template.Template{},
 	}
 	for lang, locPath := range cfg.Locales {
 		loc := map[string]string{}
@@ -198,15 +239,27 @@ func (l *Loader) Load(name string) (*Theme, error) {
 		}
 		th.Locales[lang] = loc
 	}
-	l.mu.Lock()
 	th.entryCatURL = l.entryCatURL
-	l.mu.Unlock()
 	th.reg = l.reg
 	th.funcs = th.buildFuncs()
-	th.loadedAt = time.Now()
-	l.mu.Lock()
+	th.watch = []string{filepath.Join(dir, "theme.yaml")}
+	for _, p := range cfg.Locales {
+		th.watch = append(th.watch, filepath.Join(dir, p))
+	}
+	for _, p := range cfg.Partials {
+		th.watch = append(th.watch, filepath.Join(dir, p))
+	}
+	for _, p := range cfg.Templates {
+		th.watch = append(th.watch, filepath.Join(dir, p))
+	}
+	th.signature = fileSignature(th.watch)
+	th.checkedAt = time.Now()
+	for key := range cfg.Templates {
+		if _, err := th.renderSet(key); err != nil {
+			return nil, fmt.Errorf("解析主题模板 %q: %w", key, err)
+		}
+	}
 	l.cache[name] = th
-	l.mu.Unlock()
 	return th, nil
 }
 

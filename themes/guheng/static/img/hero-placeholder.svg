@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-label="Hero image placeholder">
+  <defs>
+    <pattern id="hatch" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="24" stroke="#ffffff" stroke-opacity="0.045" stroke-width="6"/>
+    </pattern>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#33383d"/>
+      <stop offset="1" stop-color="#22262a"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <rect width="1600" height="900" fill="url(#hatch)"/>
+
+  <!-- 占位框 -->
+  <rect x="0.5" y="0.5" width="1599" height="899" fill="none" stroke="#ffffff" stroke-opacity="0.10"/>
+  <rect x="80" y="80" width="1440" height="740" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-dasharray="14 12"/>
+
+  <!-- 图片图标 -->
+  <g transform="translate(800 390)" fill="none" stroke="#8b949e" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.55">
+    <rect x="-110" y="-78" width="220" height="156" rx="10"/>
+    <circle cx="-46" cy="-30" r="20"/>
+    <path d="M-110 46 L-26 -34 L40 32 L78 -6 L110 26"/>
+  </g>
+
+  <!-- 标注 -->
+  <text x="800" y="540" text-anchor="middle" fill="#c9d1d9" fill-opacity="0.75"
+        font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif"
+        font-size="34" font-weight="600" letter-spacing="6">HERO IMAGE PLACEHOLDER</text>
+  <text x="800" y="592" text-anchor="middle" fill="#8b949e" fill-opacity="0.8"
+        font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif"
+        font-size="24" letter-spacing="2">1600 × 900</text>
+</svg>

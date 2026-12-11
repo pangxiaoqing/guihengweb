@@ -20,6 +20,7 @@ import (
 	"dulizhan/internal/content"
 	"dulizhan/internal/i18n"
 	"dulizhan/internal/media"
+	"dulizhan/internal/runtime"
 	"dulizhan/internal/schema"
 	"dulizhan/internal/seed"
 	"dulizhan/internal/store"
@@ -36,6 +37,7 @@ type env struct {
 	svc  *content.Service
 	auth *auth.Service
 	cfg  *config.Config
+	rc   *runtime.Config
 }
 
 func newEnv(t *testing.T) *env {
@@ -64,8 +66,16 @@ func newEnv(t *testing.T) *env {
 	cfg.Site.Languages = []string{"zh", "en"}
 	cfg.Site.Theme = "default"
 	d := Deps{Store: st, Auth: authSvc, Content: svc, Media: media.NewLocalStore(t.TempDir(), "/media"), Cfg: cfg}
+	// TASK-05-C-FIX MEDIUM-1：注入 RuntimeConfig，使 /api/settings 走真实运行时链路。
+	cfg.Site.ThemesDir = "../../themes"
+	runtime.SetThemeLocators(cfg.Site.ThemesDir, cfg.Site.Theme)
+	rc, err := runtime.New(cfg, st)
+	if err != nil {
+		t.Fatalf("runtime.New: %v", err)
+	}
+	d.RC = rc
 	Register(g.Group("/api"), d)
-	return &env{g: g, st: st, svc: svc, auth: authSvc, cfg: cfg}
+	return &env{g: g, st: st, svc: svc, auth: authSvc, cfg: cfg, rc: rc}
 }
 
 func (e *env) do(t *testing.T, method, path, body, token string) *httptest.ResponseRecorder {

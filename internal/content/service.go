@@ -270,8 +270,56 @@ func (s *Service) ListPublishedByCategories(ctx context.Context, typeName, lang 
 	return out, total, nil
 }
 
-func (s *Service) GetTypeByID(ctx context.Context, id int64) (schema.ContentType, error) {
-	rows, err := s.store.ContentTypeRepo().List(ctx)
+// ListPublishedByCategoriesAllTypes 跨内容类型按分类集合分页查询已发布内容（分类归档页用）。
+// 分类与内容类型没有绑定关系，归档页需要把该分类（含子孙）下所有类型的内容放在
+// 同一个分页序列里，因此由 SQL 层统一分页，而不是按类型循环后内存切片。
+func (s *Service) ListPublishedByCategoriesAllTypes(ctx context.Context, lang string, ids []int64, page, perPage int) ([]Entry, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if perPage < 1 {
+		perPage = 10
+	}
+	rows, err := s.store.ContentRepo().ListByCategoriesAllTypes(ctx, lang, ids, (page-1)*perPage, perPage)
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := s.store.ContentRepo().CountByCategoriesAllTypes(ctx, lang, ids)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(rows) == 0 {
+		return []Entry{}, total, nil
+	}
+	typeRows, err := s.store.ContentTypeRepo().List(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	nameByID := make(map[int64]string, len(typeRows))
+	for _, tr := range typeRows {
+		nameByID[tr.ID] = tr.Name
+	}
+	out := make([]Entry, 0, len(rows))
+	for _, row := range rows {
+		name, ok := nameByID[row.ContentTypeID]
+		if !ok || name == "" {
+			continue // 内容类型已被删除的孤儿内容，跳过而不是让整页 500
+		}
+		e, err := s.entryFromStore(ctx, schema.ContentType{Name: name}, row)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, e)
+	}
+	return out, total, nil
+}
+
+// CountPublishedByCategoriesAllTypes 跨内容类型统计分类集合下已发布内容数。
+func (s *Service) CountPublishedByCategoriesAllTypes(ctx context.Context, lang string, ids []int64) (int, error) {
+	return s.store.ContentRepo().CountByCategoriesAllTypes(ctx, lang, ids)
+}
+
+func (s *Service) GetTypeByID(ctx context.Context, id int64) (schema.ContentType, error) {	rows, err := s.store.ContentTypeRepo().List(ctx)
 	if err != nil {
 		return schema.ContentType{}, err
 	}

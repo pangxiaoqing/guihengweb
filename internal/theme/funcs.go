@@ -68,10 +68,23 @@ func firstMenu(d *Data) []MenuItem {
 	return nil
 }
 
+// pagerURL 生成列表页第 page 页的 URL。
+// 基路径取 Data.BasePath（普通列表 "/article"、分类归档 "/category/<slug 链>"），
+// 为空时回退 "/"+TypeName 以兼容旧调用；第一页不生成 /page/1 后缀。
 func (t *Theme) pagerURL(d *Data, page int) string {
-	path := "/" + d.TypeName
+	base := d.BasePath
+	if base == "" {
+		base = "/" + d.TypeName
+	}
+	if base == "/" {
+		base = ""
+	}
+	path := base
 	if page > 1 {
-		path = fmt.Sprintf("/%s/page/%d", d.TypeName, page)
+		path = fmt.Sprintf("%s/page/%d", base, page)
+	}
+	if path == "" {
+		path = "/"
 	}
 	return t.urlPath(d.Lang, path)
 }

@@ -1,0 +1,15 @@
+.git
+.workbuddy-ai
+.superpowers
+_backup
+audit
+admin/node_modules
+admin/dist
+config.yaml
+data
+dulizhan.db
+dulizhan.db-*
+dulizhan
+dulizhan.exe
+docs
+*.log

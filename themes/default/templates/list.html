@@ -28,7 +28,7 @@
   {{else}}
   <p style="padding:32px 0">{{t $.Lang "no_content"}}</p>
   {{end}}
-  {{if ne $.TypeName "category"}}
+  {{if gt (len (pages $.Total $.PerPage)) 1}}
   <nav class="pager">
     {{range pages $.Total $.PerPage}}
       {{if eq . $.Page}}<span class="current">{{.}}</span>{{else}}<a href="{{pagerURL $ .}}">{{.}}</a>{{end}}

@@ -100,7 +100,27 @@
         }, 900);
       });
     }
-    bindClick('.float-phone', '+86 18706678260', false);
-    bindClick('.float-email', 'sales@foodsequippro.com', true);
+    // 联系方式从 DOM data-* 读取（由服务端模板注入，不再硬编码）。
+    bindClickData('.float-phone', false);
+    bindClickData('.float-email', true);
+
+    function bindClickData(selector, isEmail) {
+      var el = document.querySelector(selector);
+      if (!el) return;
+      var value = el.getAttribute('data-copy');
+      if (!value) return;
+      el.addEventListener('click', function () {
+        if (!document.hasFocus()) return;
+        copyText(value);
+        setTimeout(function () {
+          if (!document.hasFocus()) return;
+          if (isEmail) {
+            showToast('邮箱已复制：<strong>' + value + '</strong><br><span class="float-toast-hint">若未自动打开邮件应用，可粘贴发送，或</span> <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=' + encodeURIComponent(value) + '" target="_blank" rel="noopener">用 Gmail 网页写信</a>');
+          } else {
+            showToast('电话已复制：<strong>' + value + '</strong><br><span class="float-toast-hint">若未自动打开拨号应用，可在手机拨号盘粘贴拨打</span>');
+          }
+        }, 900);
+      });
+    }
   });
 })();

@@ -39,7 +39,9 @@ func Register(g *gin.RouterGroup, d Deps) {
 	g.DELETE("/media/:id", auth.RequireAuth(d.Auth), auth.RequirePerm("media.delete"), d.HandleMediaDelete)
 
 	g.GET("/settings", auth.RequireAuth(d.Auth), auth.RequirePerm("settings.manage"), d.HandleSettings)
-	g.PUT("/settings", auth.RequireAuth(d.Auth), auth.RequirePerm("settings.manage"), d.HandleSettingsUpdate)
+	g.PATCH("/settings", auth.RequireAuth(d.Auth), auth.RequirePerm("settings.manage"), d.HandleSettingsPatch)
+	// PUT 兼容别名：与 PATCH 同语义（字段级），供旧前端过渡使用。
+	g.PUT("/settings", auth.RequireAuth(d.Auth), auth.RequirePerm("settings.manage"), d.HandleSettingsPatch)
 	g.GET("/menus", auth.RequireAuth(d.Auth), auth.RequirePerm("menus.manage"), d.HandleMenus)
 	g.POST("/menus", auth.RequireAuth(d.Auth), auth.RequirePerm("menus.manage"), d.HandleMenuCreate)
 	g.PUT("/menus/:id", auth.RequireAuth(d.Auth), auth.RequirePerm("menus.manage"), d.HandleMenuUpdate)
@@ -59,4 +61,16 @@ func Register(g *gin.RouterGroup, d Deps) {
 	g.POST("/categories", auth.RequireAuth(d.Auth), auth.RequirePerm("content_types.manage"), d.HandleCategoryCreate)
 	g.PUT("/categories/:id", auth.RequireAuth(d.Auth), auth.RequirePerm("content_types.manage"), d.HandleCategoryUpdate)
 	g.DELETE("/categories/:id", auth.RequireAuth(d.Auth), auth.RequirePerm("content_types.manage"), d.HandleCategoryDelete)
+
+	// 询盘（TASK-07）。固定路径 /stats /export 必须注册在 /:id 之前，
+	// 否则 gin 会把 "stats" 当作 :id 参数匹配（gin 静态段优先，但仍按声明顺序建树，显式前置更安全）。
+	g.GET("/inquiries", auth.RequireAuth(d.Auth), auth.RequirePerm("inquiry.read"), d.HandleInquiryList)
+	g.GET("/inquiries/stats", auth.RequireAuth(d.Auth), auth.RequirePerm("inquiry.read"), d.HandleInquiryStats)
+	g.GET("/inquiries/export", auth.RequireAuth(d.Auth), auth.RequirePerm("inquiry.read"), d.HandleInquiryExport)
+	g.GET("/inquiries/:id", auth.RequireAuth(d.Auth), auth.RequirePerm("inquiry.read"), d.HandleInquiryGet)
+	// TASK-08：操作记录与跟进备注。
+	g.GET("/inquiries/:id/activities", auth.RequireAuth(d.Auth), auth.RequirePerm("inquiry.read"), d.HandleInquiryActivities)
+	g.POST("/inquiries/:id/notes", auth.RequireAuth(d.Auth), auth.RequirePerm("inquiry.manage"), d.HandleInquiryAddNote)
+	g.PATCH("/inquiries/:id", auth.RequireAuth(d.Auth), auth.RequirePerm("inquiry.manage"), d.HandleInquiryUpdate)
+	g.DELETE("/inquiries/:id", auth.RequireAuth(d.Auth), auth.RequirePerm("inquiry.manage"), d.HandleInquiryDelete)
 }

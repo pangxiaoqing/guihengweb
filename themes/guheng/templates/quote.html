@@ -1,0 +1,110 @@
+{{define "head"}}
+<link rel="stylesheet" href="{{asset "/css/main.css"}}">
+{{end}}
+{{define "body"}}
+{{template "nav" .}}
+<header class="page-header">
+  <div class="wrap">
+    <h1>{{if and .Entry .Entry.Content.Title}}{{.Entry.Content.Title}}{{else}}{{t .Lang "quote_title"}}{{end}}</h1>
+    <p class="page-sub">{{t .Lang "quote_sub"}}</p>
+  </div>
+</header>
+<main>
+  <section class="block">
+    <div class="wrap">
+      <div class="quote-grid">
+        <form class="quote-form" id="quote-form" novalidate
+              data-msg-success="{{t .Lang "quote_success"}}"
+              data-msg-error="{{t .Lang "quote_error"}}"
+              data-msg-sending="{{t .Lang "quote_sending"}}">
+          <label class="quote-field">
+            <span class="quote-label">{{t .Lang "quote_name"}} <em>{{t .Lang "quote_required"}}</em></span>
+            <input type="text" name="name" maxlength="100" required placeholder="{{t .Lang "quote_placeholder_name"}}">
+          </label>
+          <label class="quote-field">
+            <span class="quote-label">{{t .Lang "quote_company"}} <em>{{t .Lang "quote_required"}}</em></span>
+            <input type="text" name="company" maxlength="200" required placeholder="{{t .Lang "quote_placeholder_company"}}">
+          </label>
+          <label class="quote-field">
+            <span class="quote-label">{{t .Lang "quote_email"}} <em>{{t .Lang "quote_required"}}</em></span>
+            <input type="email" name="email" maxlength="254" required placeholder="{{t .Lang "quote_placeholder_email"}}">
+          </label>
+          <label class="quote-field">
+            <span class="quote-label">{{t .Lang "quote_country"}} <em>{{t .Lang "quote_required"}}</em></span>
+            <input type="text" name="country" maxlength="100" required placeholder="{{t .Lang "quote_placeholder_country"}}">
+          </label>
+          <label class="quote-field">
+            <span class="quote-label">{{t .Lang "quote_industry"}} <em>{{t .Lang "quote_optional"}}</em></span>
+            <input type="text" name="industry" maxlength="200" placeholder="">
+          </label>
+          <label class="quote-field">
+            <span class="quote-label">{{t .Lang "quote_product"}} <em>{{t .Lang "quote_optional"}}</em></span>
+            <input type="text" name="product_type" maxlength="200" placeholder="">
+          </label>
+          <label class="quote-field">
+            <span class="quote-label">{{t .Lang "quote_capacity"}} <em>{{t .Lang "quote_optional"}}</em></span>
+            <input type="text" name="capacity" maxlength="100" placeholder="{{t .Lang "quote_placeholder_capacity"}}">
+          </label>
+          <label class="quote-field">
+            <span class="quote-label">{{t .Lang "quote_pressure"}} <em>{{t .Lang "quote_optional"}}</em></span>
+            <input type="text" name="pressure" maxlength="100" placeholder="{{t .Lang "quote_placeholder_pressure"}}">
+          </label>
+          <label class="quote-field">
+            <span class="quote-label">{{t .Lang "quote_fuel"}} <em>{{t .Lang "quote_optional"}}</em></span>
+            <select name="fuel">
+              <option value=""></option>
+              <option value="electric">{{t .Lang "quote_fuel_electric"}}</option>
+              <option value="gas">{{t .Lang "quote_fuel_gas"}}</option>
+              <option value="biomass">{{t .Lang "quote_fuel_biomass"}}</option>
+              <option value="oil">{{t .Lang "quote_fuel_oil"}}</option>
+              <option value="other">{{t .Lang "quote_fuel_other"}}</option>
+            </select>
+          </label>
+          <label class="quote-field">
+            <span class="quote-label">{{t .Lang "quote_timeline"}} <em>{{t .Lang "quote_optional"}}</em></span>
+            <select name="timeline">
+              <option value=""></option>
+              <option value="immediate">{{t .Lang "quote_timeline_immediate"}}</option>
+              <option value="1-3m">{{t .Lang "quote_timeline_1_3m"}}</option>
+              <option value="3-6m">{{t .Lang "quote_timeline_3_6m"}}</option>
+              <option value="6m+">{{t .Lang "quote_timeline_6m"}}</option>
+            </select>
+          </label>
+          <label class="quote-field full">
+            <span class="quote-label">{{t .Lang "quote_application"}} <em>{{t .Lang "quote_optional"}}</em></span>
+            <input type="text" name="application" maxlength="2000" placeholder="{{t .Lang "quote_placeholder_application"}}">
+          </label>
+          <label class="quote-field full">
+            <span class="quote-label">{{t .Lang "quote_message"}} <em>{{t .Lang "quote_optional"}}</em></span>
+            <textarea name="message" rows="6" maxlength="2000" placeholder="{{t .Lang "quote_placeholder_message"}}"></textarea>
+          </label>
+          {{/* 蜜罐字段：对用户不可见（CSS 隐藏 + tabindex=-1 + autocomplete=off），有值即判定机器人。 */}}
+          <div class="quote-hp" aria-hidden="true">
+            <label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          </div>
+          <input type="hidden" name="source_page" value="quote">
+          <div class="quote-actions">
+            <button type="submit" class="quote-submit" id="quote-submit">{{t .Lang "quote_submit"}}</button>
+            <p class="quote-status" id="quote-status" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+        <aside class="quote-aside">
+          <ul class="quote-trust">
+            <li>{{t .Lang "quote_trust_1"}}</li>
+            <li>{{t .Lang "quote_trust_2"}}</li>
+            <li>{{t .Lang "quote_trust_3"}}</li>
+          </ul>
+          <div class="quote-contact">
+            {{if .Contact.Phone}}<p><strong>{{t .Lang "contact_phone"}}</strong> <a href="{{.Contact.PhoneHref}}">{{.Contact.Phone}}</a></p>{{end}}
+            {{if .Contact.Email}}<p><strong>{{t .Lang "contact_email"}}</strong> <a href="{{.Contact.EmailHref}}">{{.Contact.Email}}</a></p>{{end}}
+            {{if .Contact.Address}}<p><strong>{{t .Lang "contact_address"}}</strong> {{.Contact.Address}}</p>{{end}}
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+</main>
+{{template "footer" .}}
+<script src="{{asset "/js/main.js"}}"></script>
+<script src="{{asset "/js/quote.js"}}"></script>
+{{end}}

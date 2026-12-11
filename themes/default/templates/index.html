@@ -8,7 +8,7 @@
   <div>
     {{with t $.Lang "hero_title"}}<h1>{{.}}</h1>{{end}}
     {{with t $.Lang "hero_sub"}}<p>{{.}}</p>{{end}}
-    <a class="cta" href="{{home $.Lang}}category/products">{{t $.Lang "learn_more"}}</a>
+    <a class="cta" href="{{typeURL $.Lang "category/products"}}">{{t $.Lang "learn_more"}}</a>
   </div>
 </header>
 <main>

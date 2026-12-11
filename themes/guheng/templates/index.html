@@ -1,0 +1,151 @@
+{{define "head"}}
+<link rel="stylesheet" href="{{asset "/css/main.css"}}">
+{{end}}
+{{define "body"}}
+{{template "nav" .}}
+<header class="hero">
+  <div class="hero-bg"></div>
+  <div class="wrap">
+    {{with t $.Lang "hero_title"}}<h1>{{.}}</h1>{{end}}
+    {{with t $.Lang "hero_sub"}}<p>{{.}}</p>{{end}}
+    <a class="pill" href="{{typeURL $.Lang "quote"}}">{{t $.Lang "hero_cta"}} <span>→</span></a>
+  </div>
+</header>
+<main>
+  {{/* 产品与服务聚焦：优先展示品类卡片（每个品类下有多个型号），无子分类时回退到文章卡片 */}}
+  {{$cats := .ProductCategories}}
+  {{$prod := .Products}}
+  {{if $cats}}
+  <section class="block">
+    <div class="wrap">
+      <h2>{{t $.Lang "spotlight_title"}}</h2>
+      <p class="section-lead">{{t $.Lang "spotlight_sub"}}</p>
+      <div class="cards cols-4">
+        {{range $c := $cats}}
+        <article>
+          <a class="art tone2" href="{{$c.URL}}">
+            {{/* 品类代表图：后台取该分类下排序最前的已发布产品封面；无图时保留渐变底。 */}}
+            {{with $c.Cover}}<img src="{{media .}}" alt="{{$c.Name}}">{{end}}
+          </a>
+          <div class="card-body">
+            <h3><a href="{{$c.URL}}">{{$c.Name}}</a></h3>
+            {{with $c.Description}}<p>{{.}}</p>{{end}}
+            <a class="pill" href="{{$c.URL}}">{{t $.Lang "view_more"}} <span>→</span></a>
+          </div>
+        </article>
+        {{end}}
+      </div>
+    </div>
+  </section>
+  {{else if $prod}}
+  <section class="block">
+    <div class="wrap">
+      <h2>{{t $.Lang "spotlight_title"}}</h2>
+      <p class="section-lead">{{t $.Lang "spotlight_sub"}}</p>
+      <div class="cards">
+        {{range slice $prod 0 (len $prod)}}
+        <article>
+          <a class="art" href="{{url $.Lang .}}">
+            {{if .Fields.cover}}<img src="{{media .Fields.cover}}" alt="{{.Content.Title}}">{{end}}
+          </a>
+          <div class="card-body">
+            <h3><a href="{{url $.Lang .}}">{{.Content.Title}}</a></h3>
+            {{if .Fields.excerpt}}<p>{{.Fields.excerpt}}</p>{{end}}
+            <a class="pill" href="{{url $.Lang .}}">{{t $.Lang "view_more"}} <span>→</span></a>
+          </div>
+        </article>
+        {{end}}
+      </div>
+    </div>
+  </section>
+  {{end}}
+
+  <div class="home-feature-pair">
+  {{with index .Blocks "home_primary"}}
+  <section class="block block-pale">
+    <div class="wrap">
+      <div class="home-feature home-energy">
+        <div>
+          <h2>{{.Content.Title}}</h2>
+          {{with .Fields.excerpt}}<p>{{.}}</p>{{end}}
+          <a class="pill" href="{{url $.Lang .}}">{{t $.Lang "view_more"}} <span>→</span></a>
+        </div>
+        <img class="energy-photo" loading="lazy" alt="" src="{{with .Fields.cover}}{{media .}}{{else}}{{asset "/img/hero.jpg"}}{{end}}">
+      </div>
+    </div>
+  </section>
+
+  {{end}}{{with index .Blocks "home_secondary"}}{{$blk := .}}
+  <section class="block">
+    <div class="wrap">
+      <div class="home-feature home-library">
+        <div>
+          <h2>{{$blk.Content.Title}}</h2>
+          {{with $blk.Fields.excerpt}}<p>{{.}}</p>{{end}}
+          <a class="pill" href="{{url $.Lang $blk}}">{{t $.Lang "view_more"}} <span>→</span></a>
+        </div>
+        <div class="art blue{{if $blk.Fields.cover}} media-art{{end}}">{{with $blk.Fields.cover}}<img src="{{media .}}" alt="{{$blk.Content.Title}}">{{end}}</div>
+      </div>
+    </div>
+  </section>
+
+  {{end}}
+  </div>
+  {{/* 行业优先板块：卡片来自 CMS 行业分类（config: home_industries_category），
+       图片取该行业下已发布文章的 cover；后台替换文章封面后此处自动跟随。
+       无封面时保留渐变底，不出现破图。 */}}
+  {{$industries := .IndustryCategories}}
+  {{if $industries}}
+  <section class="block block-pale">
+    <div class="wrap">
+      <h2>{{t $.Lang "industry_title"}}</h2>
+      <div class="cards industry-grid">
+        {{range $c := $industries}}
+        <article>
+          <a class="art tone1{{if $c.Cover}} media-art{{end}}" href="{{$c.URL}}">
+            {{with $c.Cover}}<img src="{{media .}}" alt="{{$c.Name}}" loading="lazy">{{end}}
+          </a>
+          <div class="card-body"><h3><a href="{{$c.URL}}">{{$c.Name}}</a></h3></div>
+        </article>
+        {{end}}
+      </div>
+    </div>
+  </section>
+  {{end}}
+
+  {{/* 聚焦：文章列表 
+  {{if .News}}
+  <section class="block">
+    <div class="wrap">
+      <h2>{{t $.Lang "focus_title"}}</h2>
+      <p class="section-lead">{{t $.Lang "focus_sub"}}</p>
+      <div class="cards">
+        {{range .News}}
+        <article>
+          <a class="art tone2" href="{{url $.Lang .}}">
+            {{if .Fields.cover}}<img src="{{media .Fields.cover}}" alt="{{.Content.Title}}">{{end}}
+          </a>
+          <div class="card-body">
+            <h3><a href="{{url $.Lang .}}">{{.Content.Title}}</a></h3>
+            {{if .Fields.excerpt}}<p>{{.Fields.excerpt}}</p>{{end}}
+            <a class="pill" href="{{url $.Lang .}}">{{t $.Lang "view_more"}} <span>→</span></a>
+          </div>
+        </article>
+        {{end}}
+      </div>
+    </div>
+  </section>
+  {{end}}
+*/}}
+  {{/* 转化 CTA 条 */}}
+  <section class="cta-band">
+    <div class="wrap">
+      <h2>{{t $.Lang "cta_title"}}</h2>
+      <p class="section-lead">{{t $.Lang "cta_sub"}}</p>
+      <a class="pill" href="{{typeURL $.Lang "quote"}}">{{t $.Lang "cta_btn"}} <span>→</span></a>
+    </div>
+  </section>
+</main>
+{{template "footer" .}}
+<script src="{{asset "/js/main.js"}}"></script>
+{{end}}

@@ -1,0 +1,111 @@
+home: Home
+menu_label: Menu
+submenu_label: submenu
+breadcrumb_label: Breadcrumb
+pages_label: Pages
+articles: Articles
+latest: Latest
+no_content: No content yet
+products: Products
+news: News
+view_more: Read more
+learn_more: Learn more
+about: About us
+contact: Contact us
+hero_title: Industrial steam generator specialists
+hero_sub: Reliable steam solutions for food, pharmaceutical and chemical industries
+hero_cta: Request a quote
+products_sub: Core equipment and application packages
+news_sub: Industry insights and company news
+follow_us: Follow us
+contact_address: Address
+contact_phone: Phone
+contact_email: Email
+contact_hours: Opening hours
+contact_map_placeholder: Map
+copyright: All Rights Reserved
+brand_tagline: STEAM SOLUTIONS
+
+# Home sections
+spotlight_title: Product and service spotlight
+spotlight_sub: From equipment selection to system optimisation, we support your entire steam system
+sustain_title: Your sustainability
+sustain_h3: Your partner in thermal energy decarbonisation and steam system optimisation
+sustain_p: Your personalised pathway to net-zero
+sustain_cta: Find out more
+industry_title: Your industry is our priority
+focus_title: A focus on
+focus_sub: Technical insights and practical guidance
+digital_title: Digital solutions for industrial steam systems
+digital_cta: Explore our digital solutions
+solutions_title: Solutions
+solutions_sub: Find the right equipment combination for your industry and duty
+solutions_cta: View all solutions
+knowledge_title: Knowledge exchange
+knowledge_sub: Practical insights from our steam specialists
+knowledge_cta: Read the latest articles
+cta_title: Need a tailored proposal?
+cta_sub: Tell us your steam demand and an engineer will reply within one business day
+cta_btn: Send inquiry
+
+# Lists
+list_all: All
+list_empty: Nothing here yet
+list_sub: "{{.Total}} items"
+
+# Detail
+detail_published: Published on
+detail_related: Related content
+detail_contact_cta: Need technical advice? Talk to us
+
+# Quote
+quote_title: Request a Quote
+quote_sub: Tell us your steam demand and we will reply with a tailored proposal.
+quote_name: Your Name
+quote_company: Company
+quote_email: Email
+quote_country: Country
+quote_industry: Industry
+quote_product: Product Type
+quote_capacity: Required Capacity
+quote_pressure: Required Pressure
+quote_fuel: Fuel Type
+quote_application: Application
+quote_timeline: Purchase Timeline
+quote_message: Message
+quote_submit: Send Inquiry
+quote_sending: Sending...
+quote_success: Thank you. Our engineer will contact you within one business day.
+quote_error: Submission failed. Please try again or email us directly.
+quote_required: Required
+quote_optional: Optional
+quote_placeholder_name: John Smith
+quote_placeholder_company: Your company name
+quote_placeholder_email: you@company.com
+quote_placeholder_country: Kenya
+quote_placeholder_capacity: e.g. 500 kg/h
+quote_placeholder_pressure: e.g. 0.7 MPa
+quote_placeholder_application: e.g. Sterilization, drying, fermentation
+quote_placeholder_message: Capacity, site conditions, or any question you have.
+quote_trust_1: Reply within 1 business day
+quote_trust_2: Engineered proposal, not a catalogue
+quote_trust_3: Your data stays with us
+quote_fuel_electric: Electric
+quote_fuel_gas: Gas
+quote_fuel_biomass: Biomass
+quote_fuel_oil: Oil
+quote_fuel_other: Other
+quote_timeline_immediate: Immediate
+quote_timeline_1_3m: 1-3 months
+quote_timeline_3_6m: 3-6 months
+quote_timeline_6m: 6 months or later
+
+# Footer
+footer_products: Products
+footer_industries: Industries
+footer_services: Services
+footer_about: About GUIHENG
+footer_rights: All Rights Reserved
+footer_privacy: Privacy
+footer_terms: Terms
+footer_lang: Language

@@ -19,3 +19,34 @@ contact_email: 邮箱
 contact_hours: 营业时间
 contact_map_placeholder: 地图
 copyright: 保留所有权利
+quote_title: 获取报价
+quote_sub: 告诉我们您的蒸汽需求，我们会提供针对性方案。
+quote_name: 姓名
+quote_company: 公司名称
+quote_email: 邮箱
+quote_country: 国家 / 地区
+quote_industry: 所属行业
+quote_product: 产品类型
+quote_capacity: 需求蒸发量
+quote_pressure: 需求压力
+quote_fuel: 燃料类型
+quote_application: 应用场景
+quote_timeline: 采购时间
+quote_message: 补充说明
+quote_submit: 提交询盘
+quote_sending: 提交中...
+quote_success: 提交成功，我们的工程师将在 1 个工作日内与您联系。
+quote_error: 提交失败，请稍后重试或直接邮件联系我们。
+quote_required: 必填
+quote_optional: 选填
+quote_placeholder_name: 张三
+quote_placeholder_company: 您的公司名称
+quote_placeholder_email: you@company.com
+quote_placeholder_country: 中国
+quote_placeholder_capacity: 例如 500 kg/h
+quote_placeholder_pressure: 例如 0.7 MPa
+quote_placeholder_application: 例如 杀菌、烘干、发酵
+quote_placeholder_message: 蒸发量、现场条件，或任何想了解的问题。
+quote_trust_1: 1 个工作日内回复
+quote_trust_2: 工程师方案，不是产品目录
+quote_trust_3: 信息仅用于本次询价

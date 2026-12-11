@@ -1,0 +1,84 @@
+/* quote.css — 询盘表单页（TASK-07） */
+
+.quote-header .page-title::after{display:none}
+.quote-header .page-sub{color:var(--muted);margin:8px 0 0;font-size:16px;max-width:640px}
+
+.quote-page{padding-top:40px;padding-bottom:64px}
+
+.quote-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:48px;align-items:start}
+
+/* ---------- 表单 ---------- */
+.quote-form{border:1px solid var(--line);background:#fff;padding:32px}
+.quote-row{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.quote-field{display:block;margin-bottom:20px}
+.quote-label{display:block;font-size:13px;font-weight:700;color:var(--ink);margin-bottom:6px;letter-spacing:.3px}
+.quote-label em{font-style:normal;color:var(--red);font-weight:600;font-size:11px;margin-left:4px;text-transform:uppercase}
+
+.quote-field input,
+.quote-field select,
+.quote-field textarea{
+  width:100%;box-sizing:border-box;
+  border:1px solid var(--line);background:#fff;color:var(--ink);
+  font:inherit;font-size:15px;padding:11px 13px;border-radius:2px;
+  transition:border-color .15s,box-shadow .15s;
+}
+.quote-field textarea{resize:vertical;min-height:120px}
+.quote-field input:focus,
+.quote-field select:focus,
+.quote-field textarea:focus{
+  outline:none;border-color:var(--dark);
+  box-shadow:0 0 0 3px rgba(7,118,171,.12);
+}
+.quote-field input::placeholder,
+.quote-field textarea::placeholder{color:#aaa}
+
+/* 校验失败态由 JS 加 class */
+.quote-field.is-invalid input,
+.quote-field.is-invalid select,
+.quote-field.is-invalid textarea{border-color:var(--red)}
+
+/* 蜜罐：视觉隐藏但保留在 DOM 中，避免 display:none 被部分爬虫识别 */
+.quote-hp{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+
+.quote-actions{display:flex;align-items:center;gap:16px;margin-top:8px;flex-wrap:wrap}
+.quote-submit{
+  background:var(--red);color:#fff;border:0;cursor:pointer;
+  font:inherit;font-size:15px;font-weight:700;letter-spacing:1px;
+  text-transform:uppercase;padding:14px 44px;border-radius:2px;
+  transition:opacity .15s;
+}
+.quote-submit:hover{opacity:.88}
+.quote-submit:disabled{opacity:.5;cursor:not-allowed}
+
+.quote-status{margin:0;font-size:14px;flex:1;min-width:180px}
+.quote-status.is-ok{color:#1a7f37}
+.quote-status.is-error{color:var(--red)}
+
+/* ---------- 侧栏 ---------- */
+.quote-aside{position:sticky;top:24px}
+.quote-trust{list-style:none;margin:0 0 28px;padding:0}
+.quote-trust li{
+  position:relative;padding-left:26px;margin-bottom:14px;
+  font-size:14px;color:var(--ink);
+}
+.quote-trust li::before{
+  content:"";position:absolute;left:0;top:8px;
+  width:12px;height:12px;border-radius:50%;
+  background:var(--red);
+}
+.quote-contact{border-top:1px solid var(--line);padding-top:20px}
+.quote-contact p{margin:0 0 12px;font-size:14px;color:var(--muted)}
+.quote-contact strong{display:block;color:var(--ink);font-size:12px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}
+.quote-contact a{color:var(--dark);word-break:break-all}
+.quote-contact a:hover{color:var(--red)}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:900px){
+  .quote-grid{grid-template-columns:1fr;gap:32px}
+  .quote-aside{position:static}
+}
+@media (max-width:600px){
+  .quote-row{grid-template-columns:1fr;gap:0}
+  .quote-form{padding:20px}
+  .quote-submit{width:100%}
+}

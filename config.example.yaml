@@ -7,22 +7,22 @@ database:
   driver: "sqlite"          # sqlite（当前支持）；PG/MySQL 见 docs/database-compatibility.md
   dsn: "dulizhan.db"
 site:
-  name: "金博威机械"                  # 站点名（默认品牌名，zh）
+  name: "test"                  # 站点名（默认品牌名，zh）
   names:                              # 可选：按语言的品牌名（title 后缀 / og:site_name / JSON-LD）
-    zh: "金博威机械"
-    en: "Jinbowei Machinery"
+    zh: "test"
+    en: "test"
   url: "http://localhost:8080"        # 上线后改为正式域名
   description: "站点默认描述（zh）"
   descriptions:                       # 可选：按语言的 meta description
     zh: "中文描述"
     en: "English description"
   home_titles:                        # 可选：按语言的首页 title（含关键词）
-    zh: "金博威机械 - 关键词"
-    en: "Jinbowei Machinery - Keywords"
+    zh: "test - 关键词"
+    en: "test - Keywords"
   og_image: "/themes/default/img/og-default.png"   # 分享默认图（相对路径，输出时拼 site.url）
   default_lang: "en"
   languages: ["en", "zh"]
-  prefix_default_lang: true          # true 时所有语言 URL 带前缀（/en/... /zh/...），默认语言根路径仍可访问
+  prefix_default_lang: false         # false 时默认语言（en）不带前缀：/ 即英文首页，/en 与 /en/* 301 到无前缀地址；zh 保留 /zh 前缀
   theme: "default"
   themes_dir: "./themes"
   # home_products_category: "products"   # 首页"产品中心"取该分类（含子分类）内容
@@ -45,3 +45,15 @@ media:
 #   model: "gpt-4o-mini"
 #   source_lang: "zh"              # 触发翻译的源语言（默认站点默认语言）
 #   target_lang: "en"              # 自动生成的目标语言
+
+# SMTP 配置结构（TASK-05-C）：本阶段只做配置结构，不实现邮件发送。
+# 未配置（host 为空）时网站正常启动。密码只能通过环境变量 DULIZHAN_SMTP_PASSWORD 提供，
+# 不得写入本文件、settings 表、API 响应或日志。
+# smtp:
+#   host: ""                       # 或 env: DULIZHAN_SMTP_HOST
+#   port: ""                       # 或 env: DULIZHAN_SMTP_PORT；starttls 默认 587，implicit_tls 默认 465
+#   security: "starttls"           # starttls | implicit_tls（始终验证服务器证书）
+#   username: ""                   # 或 env: DULIZHAN_SMTP_USERNAME
+#   from_email: ""                 # 或 env: DULIZHAN_SMTP_FROM_EMAIL
+#   from_name: ""                  # 或 env: DULIZHAN_SMTP_FROM_NAME
+#   timeout: "10"                  # 秒；或 env: DULIZHAN_SMTP_TIMEOUT

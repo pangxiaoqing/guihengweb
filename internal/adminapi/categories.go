@@ -14,11 +14,12 @@ import (
 )
 
 type categoryReq struct {
-	Name        string `json:"name"`
-	NameEn      string `json:"name_en"`
-	Slug        string `json:"slug"`
-	Description string `json:"description"`
-	ParentID    int64  `json:"parent_id"`
+	Name          string `json:"name"`
+	NameEn        string `json:"name_en"`
+	Slug          string `json:"slug"`
+	Description   string `json:"description"`
+	DescriptionEn string `json:"description_en"`
+	ParentID      int64  `json:"parent_id"`
 }
 
 var slugRe = regexp.MustCompile(`^[a-z0-9-]+$`)
@@ -72,13 +73,14 @@ func buildCategoryTree(cats []store.Category, counts map[int64]int, totals map[i
 		nameEn     string
 		slug       string
 		desc       string
+		descEn     string
 		count      int
 		totalCount int
 		children   []*node
 	}
 	byID := make(map[int64]*node, len(cats))
 	for _, c := range cats {
-		byID[c.ID] = &node{id: c.ID, parentID: c.ParentID, name: c.Name, nameEn: c.NameEn, slug: c.Slug, desc: c.Description, count: counts[c.ID], totalCount: totals[c.ID]}
+		byID[c.ID] = &node{id: c.ID, parentID: c.ParentID, name: c.Name, nameEn: c.NameEn, slug: c.Slug, desc: c.Description, descEn: c.DescriptionEn, count: counts[c.ID], totalCount: totals[c.ID]}
 	}
 	rootNodes := make([]*node, 0)
 	for _, c := range cats {
@@ -102,7 +104,7 @@ func buildCategoryTree(cats []store.Category, counts map[int64]int, totals map[i
 		}
 		return gin.H{
 			"id": n.id, "parent_id": n.parentID, "name": n.name, "name_en": n.nameEn, "slug": n.slug,
-			"description": n.desc, "content_count": n.count, "total_content_count": n.totalCount, "children": children,
+			"description": n.desc, "description_en": n.descEn, "content_count": n.count, "total_content_count": n.totalCount, "children": children,
 		}
 	}
 	roots = make([]gin.H, 0, len(rootNodes))
@@ -176,7 +178,7 @@ func (d *Deps) HandleCategoryCreate(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	cat := &store.Category{Name: req.Name, NameEn: req.NameEn, Slug: req.Slug, Description: req.Description, ParentID: req.ParentID}
+	cat := &store.Category{Name: req.Name, NameEn: req.NameEn, Slug: req.Slug, Description: req.Description, DescriptionEn: req.DescriptionEn, ParentID: req.ParentID}
 	if err := d.Store.CategoryRepo().Create(ctx, cat); err != nil {
 		fail(c, err)
 		return
@@ -203,7 +205,7 @@ func (d *Deps) HandleCategoryUpdate(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	cat := &store.Category{ID: id, Name: req.Name, NameEn: req.NameEn, Slug: req.Slug, Description: req.Description, ParentID: req.ParentID}
+	cat := &store.Category{ID: id, Name: req.Name, NameEn: req.NameEn, Slug: req.Slug, Description: req.Description, DescriptionEn: req.DescriptionEn, ParentID: req.ParentID}
 	if err := d.Store.CategoryRepo().Update(ctx, cat); err != nil {
 		fail(c, err)
 		return

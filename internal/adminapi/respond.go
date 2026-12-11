@@ -14,7 +14,8 @@ func respondOK(c *gin.Context, data any) {
 	c.JSON(http.StatusOK, gin.H{"code": http.StatusOK, "data": data})
 }
 
-// fail 把领域错误映射为 HTTP 状态：ErrNotFound→404 / ErrForbidden→403 / ErrValidation→422 / 其他→500。
+// fail 把领域错误映射为 HTTP 状态：
+// ErrNotFound→404 / ErrForbidden→403 / ErrValidation→422 / ErrRateLimited→429 / 其他→500。
 func fail(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, errs.ErrNotFound):
@@ -23,6 +24,8 @@ func fail(c *gin.Context, err error) {
 		c.JSON(http.StatusForbidden, gin.H{"code": http.StatusForbidden, "message": "无权限执行此操作"})
 	case errors.Is(err, errs.ErrValidation):
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"code": http.StatusUnprocessableEntity, "message": err.Error()})
+	case errors.Is(err, errs.ErrRateLimited):
+		c.JSON(http.StatusTooManyRequests, gin.H{"code": http.StatusTooManyRequests, "message": "提交过于频繁，请稍后再试"})
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"code": http.StatusInternalServerError, "message": "服务器内部错误"})
 	}

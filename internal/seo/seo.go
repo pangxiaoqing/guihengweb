@@ -41,31 +41,41 @@ type Options struct {
 	HomeTitles   map[string]string
 	DefaultLang  string
 	OGImage      string
+	// NameOverride / DescriptionOverride 可选：运行时动态读取站点名/描述（来自 RuntimeConfig 快照）。
+	// 第二个返回值为 true 表示运行时配置已显式设置（含显式空串），此时以该值为准，不回退静态配置。
+	// 返回 false 表示未设置，回退到静态配置。
+	// 关键（TASK-05-C-FIX HIGH-1）：不能只看返回字符串是否为空，否则“清空站点名/描述”不生效。
+	NameOverride        func() (string, bool)
+	DescriptionOverride func() (string, bool)
 }
 
 type Builder struct {
-	siteURL            string
-	defaultName        string
-	defaultDescription string
-	names              map[string]string
-	descriptions       map[string]string
-	homeTitles         map[string]string
-	defaultLang        string
-	ogImage            string
-	reg                *i18n.Registry
+	siteURL             string
+	defaultName         string
+	defaultDescription  string
+	names               map[string]string
+	descriptions        map[string]string
+	homeTitles          map[string]string
+	defaultLang         string
+	ogImage             string
+	reg                 *i18n.Registry
+	nameOverride        func() (string, bool)
+	descriptionOverride func() (string, bool)
 }
 
 func NewBuilder(opts Options, reg *i18n.Registry) *Builder {
 	return &Builder{
-		siteURL:            strings.TrimRight(opts.SiteURL, "/"),
-		defaultName:        opts.Name,
-		defaultDescription: opts.Description,
-		names:              opts.Names,
-		descriptions:       opts.Descriptions,
-		homeTitles:         opts.HomeTitles,
-		defaultLang:        opts.DefaultLang,
-		ogImage:            opts.OGImage,
-		reg:                reg,
+		siteURL:             strings.TrimRight(opts.SiteURL, "/"),
+		defaultName:         opts.Name,
+		defaultDescription:  opts.Description,
+		names:               opts.Names,
+		descriptions:        opts.Descriptions,
+		homeTitles:          opts.HomeTitles,
+		defaultLang:         opts.DefaultLang,
+		ogImage:             opts.OGImage,
+		reg:                 reg,
+		nameOverride:        opts.NameOverride,
+		descriptionOverride: opts.DescriptionOverride,
 	}
 }
 
@@ -74,6 +84,11 @@ func jsonLDScript(ld []byte) template.HTML {
 }
 
 func (b *Builder) name(lang string) string {
+	if b.nameOverride != nil {
+		if v, ok := b.nameOverride(); ok {
+			return v
+		}
+	}
 	if v, ok := b.names[lang]; ok && v != "" {
 		return v
 	}
@@ -84,6 +99,11 @@ func (b *Builder) name(lang string) string {
 }
 
 func (b *Builder) description(lang string) string {
+	if b.descriptionOverride != nil {
+		if v, ok := b.descriptionOverride(); ok {
+			return v
+		}
+	}
 	if v, ok := b.descriptions[lang]; ok && v != "" {
 		return v
 	}
@@ -208,7 +228,12 @@ func (b *Builder) BuildEntryWithAlts(lang string, e content.Entry, crumbs []Brea
 	return m
 }
 
-func (b *Builder) BuildList(lang, typeName string, page int) Meta {
+// BuildList 列表页 meta。page 为当前页；lastPages 为「语言码 -> 该语言列表末页页码」，
+// 用于避免分页页的 hreflang 指向不存在的地址；传 nil 时按全部语言生成（旧行为）。
+func (b *Builder) BuildList(lang, typeName string, page int, lastPages map[string]int) Meta {
+	if page < 1 {
+		page = 1
+	}
 	title := b.pageTitle(typeName, lang)
 	desc := b.description(lang)
 	img := b.defaultImage()
@@ -220,16 +245,22 @@ func (b *Builder) BuildList(lang, typeName string, page int) Meta {
 	og := b.ogTags(title, desc, "website", canonical, img, lang)
 	return Meta{
 		Title: title, Description: desc, Canonical: canonical,
-		HrefLangs: b.hrefLangs(lang, "/"+typeName), Image: img, OGTags: og,
+		HrefLangs: b.hrefLangsPaged(path, page, lastPages), Image: img, OGTags: og,
 	}
 }
 
-// BuildCategory 分类归档页 meta：canonical 用 /category/<slug 链>。
-func (b *Builder) BuildCategory(lang string, chain []string, catName string, catDesc string, items []content.Entry) Meta {
+// BuildCategory 分类归档页 meta：canonical 用 /category/<slug 链>（第 N 页追加 /page/N）。
+func (b *Builder) BuildCategory(lang string, chain []string, catName string, catDesc string, items []content.Entry, page int, lastPages map[string]int) Meta {
+	if page < 1 {
+		page = 1
+	}
 	title := b.pageTitle(catName, lang)
 	desc := b.categoryDescription(lang, catDesc)
 	img := b.defaultImage()
 	path := "/category/" + strings.Join(chain, "/")
+	if page > 1 {
+		path = fmt.Sprintf("%s/page/%d", path, page)
+	}
 	canonical := b.siteURL + b.reg.URLPath(lang, path)
 
 	els := make([]map[string]any, 0)
@@ -254,7 +285,7 @@ func (b *Builder) BuildCategory(lang string, chain []string, catName string, cat
 	og := b.ogTags(title, desc, "website", canonical, img, lang)
 	m := Meta{
 		Title: title, Description: desc, Canonical: canonical,
-		HrefLangs: b.hrefLangs(lang, path), Image: img, OGTags: og,
+		HrefLangs: b.hrefLangsPaged(path, page, lastPages), Image: img, OGTags: og,
 	}
 	if len(ld) > 0 {
 		m.JSONLDScript = jsonLDScript(ld)
@@ -296,6 +327,30 @@ func (b *Builder) hrefLangs(lang, path string) []HrefLang {
 	out = append(out, HrefLang{Lang: "x-default", URL: b.siteURL + b.reg.URLPath(b.reg.Default(), path)})
 	for _, l := range b.reg.All() {
 		out = append(out, HrefLang{Lang: l.Code, URL: b.siteURL + b.reg.URLPath(l.Code, path)})
+	}
+	return out
+}
+
+// hrefLangsPaged 生成分页页的 hreflang。
+// 第一页（page<=1）对全部语言生成；第 N(>1) 页只对「末页页码 >= N」的语言生成，
+// 避免把爬虫导向该语言下并不存在的分页地址。lastPages 为 nil 时退回全语言生成。
+func (b *Builder) hrefLangsPaged(path string, page int, lastPages map[string]int) []HrefLang {
+	if page <= 1 || lastPages == nil {
+		return b.hrefLangs("", path)
+	}
+	ok := func(code string) bool {
+		last, exists := lastPages[code]
+		return exists && last >= page
+	}
+	def := b.reg.Default()
+	out := make([]HrefLang, 0, len(b.reg.All())+1)
+	if ok(def) {
+		out = append(out, HrefLang{Lang: "x-default", URL: b.siteURL + b.reg.URLPath(def, path)})
+	}
+	for _, l := range b.reg.All() {
+		if ok(l.Code) {
+			out = append(out, HrefLang{Lang: l.Code, URL: b.siteURL + b.reg.URLPath(l.Code, path)})
+		}
 	}
 	return out
 }

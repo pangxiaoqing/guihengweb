@@ -1,6 +1,9 @@
 package i18n
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestResolvePath(t *testing.T) {
 	reg, err := New([]string{"zh", "en"}, "zh", false)
@@ -37,12 +40,57 @@ func TestURLPath(t *testing.T) {
 	if got := reg.URLPath("en", "/article/x"); got != "/en/article/x" {
 		t.Errorf("prefixed, got %q", got)
 	}
-	if got := reg.URLPath("en", ""); got != "/en/" {
+	// TASK-04：需要前缀时根路径不再补尾斜杠，否则 canonical 指向会被 301 的地址
+	if got := reg.URLPath("en", ""); got != "/en" {
 		t.Errorf("home prefixed, got %q", got)
+	}
+	if got := reg.URLPath("en", "/"); got != "/en" {
+		t.Errorf("home prefixed (rest=/), got %q", got)
 	}
 	reg2, _ := New([]string{"zh", "en"}, "zh", true)
 	if got := reg2.URLPath("zh", "/article/x"); got != "/zh/article/x" {
 		t.Errorf("prefix default on, got %q", got)
+	}
+}
+
+// TASK-04：URLPath 归一化用例——根路径、空路径、尾斜杠、双斜杠、嵌套路径、默认语言。
+func TestURLPathNormalization(t *testing.T) {
+	// 默认语言 en 且关闭前缀：/ 是唯一英文入口
+	def, _ := New([]string{"en", "zh"}, "en", false)
+	cases := []struct{ lang, rest, want string }{
+		{"en", "", "/"},
+		{"en", "/", "/"},
+		{"en", "//", "/"},
+		{"en", "/article", "/article"},
+		{"en", "/article/", "/article"},
+		{"en", "//article//x//", "/article/x"},
+		{"en", "article/x", "/article/x"}, // 不以 / 开头也要归一
+		{"zh", "", "/zh"},
+		{"zh", "/", "/zh"},
+		{"zh", "/article", "/zh/article"},
+		{"zh", "/article/", "/zh/article"},
+		{"zh", "//category//products//chopper/", "/zh/category/products/chopper"},
+		{"unknown", "/article", "/article"}, // 非法语言回退默认语言，且默认无前缀
+	}
+	for _, c := range cases {
+		if got := def.URLPath(c.lang, c.rest); got != c.want {
+			t.Errorf("URLPath(%q,%q) = %q, want %q", c.lang, c.rest, got, c.want)
+		}
+	}
+	// 前缀开启时所有语言都带前缀，且根路径不带尾斜杠
+	pref, _ := New([]string{"en", "zh"}, "en", true)
+	if got := pref.URLPath("en", ""); got != "/en" {
+		t.Errorf("prefix on home = %q, want /en", got)
+	}
+	if got := pref.URLPath("zh", "/"); got != "/zh" {
+		t.Errorf("prefix on zh home = %q, want /zh", got)
+	}
+	// 不允许产生双斜杠
+	for _, c := range cases {
+		got := def.URLPath(c.lang, c.rest)
+		if strings.Contains(got, "//") {
+			t.Errorf("URLPath(%q,%q) = %q 含双斜杠", c.lang, c.rest, got)
+		}
 	}
 }
 

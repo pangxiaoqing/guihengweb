@@ -17,7 +17,10 @@ import (
 	"dulizhan/internal/config"
 	"dulizhan/internal/content"
 	"dulizhan/internal/i18n"
+	"dulizhan/internal/inquiry"
 	"dulizhan/internal/media"
+	"dulizhan/internal/notify"
+	"dulizhan/internal/runtime"
 	"dulizhan/internal/seo"
 	"dulizhan/internal/store"
 	"dulizhan/internal/theme"
@@ -26,6 +29,7 @@ import (
 type Server struct {
 	engine  *gin.Engine
 	cfg     *config.Config
+	rc      *runtime.Config
 	store   store.Store
 	content *content.Service
 	i18n    *i18n.Registry
@@ -34,9 +38,13 @@ type Server struct {
 	auth    *auth.Service
 	media   media.MediaStore
 	log     *slog.Logger
+
+	// TASK-07：询盘服务与公开接口内存限流器。
+	inquiry        *inquiry.Service
+	inquiryLimiter *publicRateLimiter
 }
 
-func New(cfg *config.Config, st store.Store, svc *content.Service, reg *i18n.Registry, loader *theme.Loader, authSvc *auth.Service, medStore media.MediaStore) (*Server, error) {
+func New(cfg *config.Config, rc *runtime.Config, st store.Store, svc *content.Service, reg *i18n.Registry, loader *theme.Loader, authSvc *auth.Service, medStore media.MediaStore) (*Server, error) {
 	if cfg.Server.Addr == "" {
 		cfg.Server.Addr = ":8080"
 	}
@@ -46,23 +54,40 @@ func New(cfg *config.Config, st store.Store, svc *content.Service, reg *i18n.Reg
 		level = slog.LevelDebug
 	}
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+	seoOpts := seo.Options{
+		SiteURL:      cfg.Site.URL,
+		Name:         cfg.Site.Name,
+		Description:  cfg.Site.Description,
+		Names:        cfg.Site.Names,
+		Descriptions: cfg.Site.Descriptions,
+		HomeTitles:   cfg.Site.HomeTitles,
+		DefaultLang:  cfg.Site.DefaultLang,
+		OGImage:      cfg.Site.OGImage,
+	}
+	if rc != nil {
+		// TASK-05-C-FIX HIGH-1：返回 (值, 是否显式设置)。显式空串也要覆盖静态配置，
+		// 否则后台“清空站点名/描述”会保存成功但不生效。
+		seoOpts.NameOverride = func() (string, bool) {
+			f := rc.Snapshot().Fields["site_name"]
+			return f.Value, f.ExplicitSet()
+		}
+		seoOpts.DescriptionOverride = func() (string, bool) {
+			f := rc.Snapshot().Fields["site_description"]
+			return f.Value, f.ExplicitSet()
+		}
+	}
 	s := &Server{
-		engine: nil, cfg: cfg, store: st, content: svc, i18n: reg,
-		seo: seo.NewBuilder(seo.Options{
-			SiteURL:      cfg.Site.URL,
-			Name:         cfg.Site.Name,
-			Description:  cfg.Site.Description,
-			Names:        cfg.Site.Names,
-			Descriptions: cfg.Site.Descriptions,
-			HomeTitles:   cfg.Site.HomeTitles,
-			DefaultLang:  cfg.Site.DefaultLang,
-			OGImage:      cfg.Site.OGImage,
-		}, reg),
+		engine: nil, cfg: cfg, rc: rc, store: st, content: svc, i18n: reg,
+		seo:    seo.NewBuilder(seoOpts, reg),
 		themes: loader,
 		auth:   authSvc,
 		media:  medStore,
 		log:    logger,
 	}
+	// TASK-07：询盘服务。SMTP 未配置时 NewMailer 返回 nil，Service 内部跳过通知。
+	notifier := notify.NewMailer(cfg.SMTP, os.Getenv("DULIZHAN_SMTP_PASSWORD"), inquiryNotifyTo(cfg, rc))
+	s.inquiry = inquiry.New(st.InquiryRepo(), notifier)
+	s.inquiryLimiter = newPublicRateLimiter(5, time.Minute)
 	loader.SetEntryCategoryURL(s.entryCategoryURL)
 	eng := gin.New()
 	eng.Use(s.accessLog(), s.recovery())
@@ -131,8 +156,13 @@ func (s *Server) registerRoutes() {
 	// 管理 API
 	api := eng.Group("/api")
 	adminapi.Register(api, adminapi.Deps{
-		Store: s.store, Auth: s.auth, Content: s.content, Media: s.media, Cfg: s.cfg,
+		Store: s.store, Auth: s.auth, Content: s.content, Media: s.media, Cfg: s.cfg, RC: s.rc,
+		Inquiry: s.inquiry,
 	})
+
+	// 公开 API（无鉴权，须在 NoRoute 之前注册）
+	pub := eng.Group("/api/public")
+	pub.POST("/inquiry", s.handlePublicInquiry)
 
 	// 管理端 SPA（/admin 与 /admin/*，须在 NoRoute 之前注册）
 	eng.GET("/admin", s.handleAdmin)
@@ -140,6 +170,20 @@ func (s *Server) registerRoutes() {
 
 	// 前台渲染走 catch-all
 	eng.NoRoute(s.handleFrontend)
+}
+
+// inquiryNotifyTo 决定询盘通知收件人：优先用后台配置的 contact_email，
+// 未配置时回落到 YAML 的 smtp.from_email（自己发给自己）。
+// 这样运营只需在后台改「联系邮箱」，通知就跟着改，不需要改配置文件。
+func inquiryNotifyTo(cfg *config.Config, rc *runtime.Config) string {
+	if rc != nil {
+		if f, ok := rc.Snapshot().Fields["contact_email"]; ok {
+			if v := strings.TrimSpace(f.Value); v != "" {
+				return v
+			}
+		}
+	}
+	return strings.TrimSpace(cfg.SMTP.FromEmail)
 }
 
 // adminIndex 从嵌入 FS 读 index.html。

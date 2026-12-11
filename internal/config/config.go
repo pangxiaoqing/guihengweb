@@ -14,6 +14,19 @@ type Config struct {
 	Site      SiteConfig      `yaml:"site"`
 	Media     MediaConfig     `yaml:"media"`
 	Translate TranslateConfig `yaml:"translate"`
+	SMTP      SMTPConfig      `yaml:"smtp"`
+}
+
+// SMTPConfig 只用于配置结构与来源展示，不实现邮件发送。
+// 密码不在此结构体（仅通过环境变量 DULIZHAN_SMTP_PASSWORD 配置）。
+type SMTPConfig struct {
+	Host      string `yaml:"host"`
+	Port      string `yaml:"port"`
+	Security  string `yaml:"security"` // starttls | implicit_tls
+	Username  string `yaml:"username"`
+	FromEmail string `yaml:"from_email"`
+	FromName  string `yaml:"from_name"`
+	Timeout   string `yaml:"timeout"`
 }
 
 type TranslateConfig struct {
@@ -53,6 +66,9 @@ type SiteConfig struct {
 
 	HomeProductsCategory string `yaml:"home_products_category"`
 	HomeNewsCategory     string `yaml:"home_news_category"`
+	// HomeIndustriesCategory 首页「您的行业」区块取数的行业分类 slug；
+	// 该分类下的子分类生成卡片，封面取子分类内已发布文章的 cover。
+	HomeIndustriesCategory string `yaml:"home_industries_category"`
 }
 
 // SiteName 按语言取品牌名，缺失回退 Name。
@@ -134,6 +150,7 @@ func applyEnv(cfg *Config) {
 	set("SITE_DEFAULT_LANG", &cfg.Site.DefaultLang)
 	set("SITE_HOME_PRODUCTS_CATEGORY", &cfg.Site.HomeProductsCategory)
 	set("SITE_HOME_NEWS_CATEGORY", &cfg.Site.HomeNewsCategory)
+	set("SITE_HOME_INDUSTRIES_CATEGORY", &cfg.Site.HomeIndustriesCategory)
 	set("MEDIA_DRIVER", &cfg.Media.Driver)
 	if v, ok := os.LookupEnv("DULIZHAN_SITE_LANGUAGES"); ok && v != "" {
 		cfg.Site.Languages = strings.Split(v, ",")
@@ -147,6 +164,14 @@ func applyEnv(cfg *Config) {
 	set("TRANSLATE_MODEL", &cfg.Translate.Model)
 	set("TRANSLATE_SOURCE_LANG", &cfg.Translate.SourceLang)
 	set("TRANSLATE_TARGET_LANG", &cfg.Translate.TargetLang)
+	// SMTP（密码不在此处：仅通过 DULIZHAN_SMTP_PASSWORD 在 runtime 层使用，绝不写入配置结构）
+	set("SMTP_HOST", &cfg.SMTP.Host)
+	set("SMTP_PORT", &cfg.SMTP.Port)
+	set("SMTP_SECURITY", &cfg.SMTP.Security)
+	set("SMTP_USERNAME", &cfg.SMTP.Username)
+	set("SMTP_FROM_EMAIL", &cfg.SMTP.FromEmail)
+	set("SMTP_FROM_NAME", &cfg.SMTP.FromName)
+	set("SMTP_TIMEOUT", &cfg.SMTP.Timeout)
 }
 
 func applyS3Env(cfg *Config) {
@@ -210,6 +235,10 @@ func (c *Config) Validate() error {
 		if c.Media.S3 == nil || c.Media.S3.Bucket == "" {
 			return fmt.Errorf("media.s3.bucket 必填（driver=s3 时）")
 		}
+	}
+	// SMTP security 只能是 starttls / implicit_tls / 空（未配置）；不校验证书开关（本实现始终验证证书）。
+	if sec := c.SMTP.Security; sec != "" && sec != "starttls" && sec != "implicit_tls" {
+		return fmt.Errorf("smtp.security 仅支持 starttls 或 implicit_tls")
 	}
 	if c.Translate.Enabled {
 		if c.Translate.APIKey == "" {

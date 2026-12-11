@@ -19,3 +19,34 @@ contact_email: Email
 contact_hours: Business Hours
 contact_map_placeholder: Map
 copyright: All rights reserved
+quote_title: Request a Quote
+quote_sub: Tell us your steam demand and we will reply with a tailored proposal.
+quote_name: Your Name
+quote_company: Company
+quote_email: Email
+quote_country: Country
+quote_industry: Industry
+quote_product: Product Type
+quote_capacity: Required Capacity
+quote_pressure: Required Pressure
+quote_fuel: Fuel Type
+quote_application: Application
+quote_timeline: Purchase Timeline
+quote_message: Message
+quote_submit: Send Inquiry
+quote_sending: Sending...
+quote_success: Thank you. Our engineer will contact you within one business day.
+quote_error: Submission failed. Please try again or email us directly.
+quote_required: Required
+quote_optional: Optional
+quote_placeholder_name: John Smith
+quote_placeholder_company: Your company name
+quote_placeholder_email: you@company.com
+quote_placeholder_country: Kenya
+quote_placeholder_capacity: e.g. 500 kg/h
+quote_placeholder_pressure: e.g. 0.7 MPa
+quote_placeholder_application: e.g. Sterilization, drying, fermentation
+quote_placeholder_message: Capacity, site conditions, or any question you have.
+quote_trust_1: Reply within 1 business day
+quote_trust_2: Engineered proposal, not a catalogue
+quote_trust_3: Your data stays with us

@@ -26,6 +26,23 @@ func testBuilder(t *testing.T) *Builder {
 	}, reg)
 }
 
+// testBuilderWithDefault 构造以指定语言为默认语言的 Builder（默认语言不带前缀）。
+func testBuilderWithDefault(t *testing.T, def string) *Builder {
+	t.Helper()
+	reg, err := i18n.New([]string{"en", "zh"}, def, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewBuilder(Options{
+		SiteURL:      "https://example.com",
+		Names:        map[string]string{"zh": "测试站点", "en": "Test Site"},
+		Descriptions: map[string]string{"zh": "站点描述", "en": "Site description"},
+		HomeTitles:   map[string]string{"zh": "测试站点 - 关键词首页", "en": "Test Site - Keyword Home"},
+		DefaultLang:  def,
+		OGImage:      "/themes/default/img/og-default.png",
+	}, reg)
+}
+
 func TestBuildEntry(t *testing.T) {
 	b := testBuilder(t)
 	now := time.Now().UTC()
@@ -91,7 +108,8 @@ func TestBuildEntryXDStartsWith(t *testing.T) {
 func TestBuildHome(t *testing.T) {
 	b := testBuilder(t)
 	m := b.BuildHome("en")
-	if m.Canonical != "https://example.com/en/" {
+	// TASK-04：带前缀的首页 canonical 不再补尾斜杠（/en/ 会 301 到 /en，canonical 不应指向跳转地址）
+	if m.Canonical != "https://example.com/en" {
 		t.Errorf("canonical = %q", m.Canonical)
 	}
 	if m.OGTags["type"] != "website" {
@@ -179,7 +197,7 @@ func TestBuildHomeLocalized(t *testing.T) {
 
 func TestBuildListLocalized(t *testing.T) {
 	b := testBuilder(t)
-	m := b.BuildList("en", "article", 1)
+	m := b.BuildList("en", "article", 1, nil)
 	if m.Description != "Site description" {
 		t.Errorf("list desc = %q", m.Description)
 	}
@@ -245,7 +263,7 @@ func TestBuildEntryOGImageFallback(t *testing.T) {
 
 func TestBuildCategoryCanonical(t *testing.T) {
 	b := testBuilder(t)
-	m := b.BuildCategory("zh", []string{"products", "chopper"}, "斩拌机", nil)
+	m := b.BuildCategory("zh", []string{"products", "chopper"}, "斩拌机", "", nil, 1, nil)
 	if m.Canonical != "https://example.com/category/products/chopper" {
 		t.Errorf("category canonical = %q", m.Canonical)
 	}
@@ -256,9 +274,63 @@ func TestBuildCategoryCanonical(t *testing.T) {
 	if !strings.Contains(js, `"CollectionPage"`) || !strings.Contains(js, `"ItemList"`) {
 		t.Errorf("category JSON-LD 缺 CollectionPage/ItemList: %s", js)
 	}
-	en := b.BuildCategory("en", []string{"products", "chopper"}, "Chopper", nil)
+	en := b.BuildCategory("en", []string{"products", "chopper"}, "Chopper", "", nil, 1, nil)
 	if en.Canonical != "https://example.com/en/category/products/chopper" {
 		t.Errorf("en category canonical = %q", en.Canonical)
+	}
+}
+
+// TASK-04：分页 canonical 必须保留 slug 链与页码，第一页不得出现 /page/1。
+func TestBuildCategoryPagedCanonical(t *testing.T) {
+	b := testBuilder(t)
+	m := b.BuildCategory("zh", []string{"products", "chopper"}, "斩拌机", "", nil, 2, nil)
+	if m.Canonical != "https://example.com/category/products/chopper/page/2" {
+		t.Errorf("第 2 页 canonical = %q", m.Canonical)
+	}
+	// 第一页不带 /page/1
+	first := b.BuildCategory("zh", []string{"products", "chopper"}, "斩拌机", "", nil, 1, nil)
+	if strings.Contains(first.Canonical, "/page/") {
+		t.Errorf("第 1 页 canonical 不应含 /page/: %q", first.Canonical)
+	}
+}
+
+// TASK-04：分页 hreflang 不得指向不存在的分页页。
+func TestHrefLangsPagedSkipsMissingPages(t *testing.T) {
+	b := testBuilder(t)
+	// zh 有 3 页、en 只有 1 页 → 第 2 页只应生成 zh 的 hreflang
+	last := map[string]int{"zh": 3, "en": 1}
+	m := b.BuildList("zh", "article", 2, last)
+	got := map[string]string{}
+	for _, h := range m.HrefLangs {
+		got[h.Lang] = h.URL
+	}
+	if _, ok := got["en"]; ok {
+		t.Errorf("en 只有 1 页，第 2 页不应生成 en hreflang: %+v", m.HrefLangs)
+	}
+	if u := got["zh"]; u != "https://example.com/article/page/2" {
+		t.Errorf("zh hreflang = %q", u)
+	}
+	// x-default 跟随默认语言（zh），存在时才生成
+	if u, ok := got["x-default"]; !ok || u != "https://example.com/article/page/2" {
+		t.Errorf("x-default = %q, ok=%v", u, ok)
+	}
+	// 第一页仍然生成全部语言
+	m1 := b.BuildList("zh", "article", 1, last)
+	langs := map[string]bool{}
+	for _, h := range m1.HrefLangs {
+		langs[h.Lang] = true
+	}
+	if !langs["en"] || !langs["zh"] || !langs["x-default"] {
+		t.Errorf("第 1 页应生成全部 hreflang: %+v", m1.HrefLangs)
+	}
+	// 默认语言只有 1 页时，第 2 页不应生成 x-default
+	last2 := map[string]int{"zh": 3, "en": 1}
+	b2 := testBuilderWithDefault(t, "en")
+	m2 := b2.BuildList("en", "article", 2, last2)
+	for _, h := range m2.HrefLangs {
+		if h.Lang == "x-default" {
+			t.Errorf("en 只有 1 页时第 2 页不应有 x-default: %+v", m2.HrefLangs)
+		}
 	}
 }
 

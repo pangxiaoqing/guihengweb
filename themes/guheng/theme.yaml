@@ -1,0 +1,36 @@
+name: guheng
+version: 1.0.0
+page_blocks:
+  home_primary: sustainability
+  home_secondary: steam-knowledge
+  catalog_guide: steam-generator-selection
+  catalog_intro: steam-generator-overview
+templates:
+  index: templates/index.html
+  list: templates/list.html
+  single: templates/single.html
+  contact: templates/contact.html
+  quote: templates/quote.html
+partials:
+  - templates/partials/nav.html
+  - templates/partials/footer.html
+type_map:
+  article: single
+  page: single
+  contact: contact
+  quote: quote
+fields:
+  - text
+  - textarea
+  - richtext
+  - image
+  - slug
+  - date
+  - datetime
+  - boolean
+  - number
+  - select
+  - multiselect
+locales:
+  zh: locales/zh.yaml
+  en: locales/en.yaml

@@ -226,6 +226,32 @@ func TestLoaderDebugReload(t *testing.T) {
 	}
 }
 
+func TestReleaseReload(t *testing.T) {
+	dir := writeFixtureTheme(t)
+	reg, _ := i18n.New([]string{"zh", "en"}, "zh", false)
+	loader := NewLoader(dir, reg, false)
+	first, err := loader.Get("fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "fixture", "theme.yaml")
+	if err := os.Chtimes(path, time.Now(), time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		next, err := loader.Get("fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first != next {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("release 模式未重新加载已修改的主题")
+}
+
 func TestLoaderNonDebugCache(t *testing.T) {
 	dir := writeFixtureTheme(t)
 	reg, _ := i18n.New([]string{"zh", "en"}, "zh", false)

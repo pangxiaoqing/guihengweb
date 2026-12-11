@@ -1,0 +1,22 @@
+{{define "head"}}<link rel="stylesheet" href="{{asset "/css/main.css"}}">{{end}}
+{{define "body"}}
+{{template "nav" .}}
+<header class="page-header"><div class="wrap">
+<h1>{{if .EntryCategory}}{{.EntryCategory}}{{else if eq .TypeName "article"}}{{t .Lang "articles"}}{{else if eq .TypeName "page"}}{{t .Lang "pages_label"}}{{else}}{{.TypeName}}{{end}}</h1>
+{{with .CategoryDescription}}<div class="page-sub">{{.}}</div>{{end}}
+{{with index .Blocks "catalog_intro"}}<div class="page-sub">{{raw .Fields.content}}</div>{{end}}
+</div></header>
+<main><section class="block"><div class="wrap">
+{{if .CategoryTrail}}<nav class="breadcrumb" aria-label="{{t .Lang "breadcrumb_label"}}" itemscope itemtype="https://schema.org/BreadcrumbList">
+<span itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a href="{{home .Lang}}" itemprop="item"><span itemprop="name">{{t .Lang "home"}}</span></a><meta itemprop="position" content="1"></span>
+{{range .CategoryTrail}} › <span itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="{{.URL}}"><span itemprop="name">{{.Name}}</span></a><meta itemprop="position" content="{{.Position}}"></span>{{end}}</nav>{{end}}
+{{with .SubCategories}}<div class="sub-categories">{{range .}}<a class="sub-cat" href="{{.URL}}">{{.Name}}</a>{{end}}</div>{{end}}
+{{if .Items}}<div class="cards{{if .ProductOverview}} generator-overview{{end}}">
+{{range .Items}}<article>
+{{if $.ProductOverview}}<div class="art">{{with .Fields.cover}}<img src="{{media .}}" alt="">{{end}}</div>{{else}}<a class="art" href="{{url $.Lang .}}">{{with .Fields.cover}}<img src="{{media .}}" alt="">{{end}}</a>{{end}}
+<div class="card-body"><h3><a href="{{url $.Lang .}}">{{.Content.Title}}</a></h3>{{with .Fields.excerpt}}<p>{{.}}</p>{{end}}
+{{if $.ProductOverview}}<span class="pill" aria-hidden="true">{{t $.Lang "view_more"}} →</span>{{else}}<a class="pill" href="{{url $.Lang .}}">{{t $.Lang "view_more"}} →</a>{{end}}</div></article>{{end}}</div>
+{{else}}<p class="section-lead">{{t .Lang "list_empty"}}</p>{{end}}
+{{with index .Blocks "catalog_guide"}}{{end}}
+{{if gt (len (pages .Total .PerPage)) 1}}<nav class="pager">{{range pages .Total .PerPage}}{{if eq . $.Page}}<span class="current">{{.}}</span>{{else}}<a href="{{pagerURL $ .}}">{{.}}</a>{{end}}{{end}}</nav>{{end}}
+</div></section></main>{{template "footer" .}}<script src="{{asset "/js/main.js"}}"></script>{{end}}

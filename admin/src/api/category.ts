@@ -7,6 +7,7 @@ export interface CategoryItem {
   name_en: string
   slug: string
   description: string
+  description_en?: string
   content_count: number
   total_content_count: number
   children: CategoryItem[]

@@ -11,7 +11,7 @@ const items = ref<CategoryItem[]>([])
 const all = ref<CategoryPath[]>([])
 const dialogVisible = ref(false)
 const editing = ref<CategoryItem | null>(null)
-const form = ref<{ name: string; name_en: string; slug: string; description: string; parent_id?: number }>({ name: '', name_en: '', slug: '', description: '' })
+const form = ref<{ name: string; name_en: string; slug: string; description: string; description_en: string; parent_id?: number }>({ name: '', name_en: '', slug: '', description: '', description_en: '' })
 
 const cascadeOptions = computed(() => buildCategoryOptions(all.value))
 const cascadeProps = { checkStrictly: true, emitPath: false }
@@ -34,7 +34,7 @@ onMounted(async () => {
 
 function openCreate(row?: CategoryItem) {
   editing.value = null
-  form.value = { name: '', name_en: '', slug: '', description: '', parent_id: row?.id }
+  form.value = { name: '', name_en: '', slug: '', description: '', description_en: '', parent_id: row?.id }
   dialogVisible.value = true
 }
 
@@ -45,6 +45,7 @@ function openEdit(c: CategoryItem) {
     name_en: c.name_en ?? '',
     slug: c.slug,
     description: c.description,
+    description_en: c.description_en ?? '',
     parent_id: findParentPathId(all.value, c.id),
   }
   dialogVisible.value = true
@@ -68,6 +69,7 @@ async function save() {
       name_en: form.value.name_en,
       slug: form.value.slug,
       description: form.value.description,
+      description_en: form.value.description_en,
       parent_id: form.value.parent_id,
     }
     if (editing.value) await updateCategory(editing.value.id, body)
@@ -134,7 +136,8 @@ async function remove(c: CategoryItem) {
         <el-form-item label="名称"><el-input v-model="form.name" @input="onNameInput" /></el-form-item>
         <el-form-item label="英文名称"><el-input v-model="form.name_en" placeholder="英文模式显示的分类名（可空）" /></el-form-item>
         <el-form-item label="Slug"><el-input v-model="form.slug" placeholder="小写字母数字连字符" /></el-form-item>
-        <el-form-item label="描述"><el-input v-model="form.description" type="textarea" :rows="2" /></el-form-item>
+        <el-form-item label="描述"><el-input v-model="form.description" type="textarea" :rows="2" placeholder="分类页顶部的中文简介（可空）" /></el-form-item>
+        <el-form-item label="英文描述"><el-input v-model="form.description_en" type="textarea" :rows="2" placeholder="分类页顶部的英文简介（可空）" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>

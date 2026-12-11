@@ -3,12 +3,33 @@ services:
     build: .
     image: dulizhan-cms:latest
     container_name: dulizhan-cms
-    restart: always
-    ports:
-      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+    expose:
+      - "8080"
     environment:
-      - TZ=Asia/Shanghai
+      TZ: Asia/Shanghai
+      DULIZHAN_SITE_URL: https://industrialsteamgenerator.com
     volumes:
       - ./data:/app/data
-      - ./themes:/app/themes
+      - ./themes:/app/themes:ro
+      - ./dulizhan.db:/app/dulizhan.db
       - ./config.yaml:/app/config.yaml:ro
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: industrialsteamgenerator-caddy
+    restart: unless-stopped
+    depends_on:
+      - cms
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

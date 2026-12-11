@@ -279,3 +279,121 @@ func menuHasChild(items []store.MenuItem, url string) bool {
 	}
 	return false
 }
+
+// ---------- TASK-08：quote 页面 seed ----------
+
+// TestSeedQuotePageCreatesBothLangs 空库执行 seed 后，中英文报价页都应存在且已发布。
+func TestSeedQuotePageCreatesBothLangs(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("DULIZHAN_SEED_NO_DOWNLOAD", "1")
+	st, _ := sqlite.Open(":memory:")
+	svc := content.New(st, schema.NewRegistry(), []string{"zh", "en"})
+
+	if err := Run(ctx, st, svc, &mockMediaStore{}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	// 内容类型存在
+	if _, err := svc.GetType(ctx, "quote"); err != nil {
+		t.Fatalf("quote 内容类型未创建: %v", err)
+	}
+
+	for _, lang := range []string{"zh", "en"} {
+		e, err := svc.GetPublishedBySlugLang(ctx, "quote", "quote", lang)
+		if err != nil {
+			t.Fatalf("%s 报价页不存在: %v", lang, err)
+		}
+		if e.Content.Status != "published" {
+			t.Errorf("%s 报价页状态应为 published，实际 %s", lang, e.Content.Status)
+		}
+	}
+}
+
+// TestSeedQuotePageIdempotent 重复执行 seed 不产生重复记录。
+func TestSeedQuotePageIdempotent(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("DULIZHAN_SEED_NO_DOWNLOAD", "1")
+	st, _ := sqlite.Open(":memory:")
+	svc := content.New(st, schema.NewRegistry(), []string{"zh", "en"})
+
+	if err := Run(ctx, st, svc, &mockMediaStore{}); err != nil {
+		t.Fatalf("第一次 Run: %v", err)
+	}
+	if err := Run(ctx, st, svc, &mockMediaStore{}); err != nil {
+		t.Fatalf("第二次 Run 应幂等: %v", err)
+	}
+
+	// 统计 quote 类型下的内容条数：中英文各 1 条，共 2 条
+	// 用 ListAdmin（不限状态）而非 ListPublished，避免漏掉草稿状态的重复记录。
+	items, total, err := svc.ListAdmin(ctx, "quote", "", "", 1, 100)
+	if err != nil {
+		t.Fatalf("ListAdmin: %v", err)
+	}
+	if total != 2 || len(items) != 2 {
+		t.Errorf("重复 seed 后 quote 内容应为 2 条，实际 total=%d len=%d", total, len(items))
+	}
+}
+
+// TestSeedQuotePageDoesNotOverwrite 已存在的报价页内容不被 seed 覆盖。
+//
+// 这是最容易出事的点：运营把标题改成了「联系我们获取方案」，
+// 重启服务跑一次 seed 就把它改回「获取报价」，等于偷偷回滚了别人的编辑。
+func TestSeedQuotePageDoesNotOverwrite(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("DULIZHAN_SEED_NO_DOWNLOAD", "1")
+	st, _ := sqlite.Open(":memory:")
+	svc := content.New(st, schema.NewRegistry(), []string{"zh", "en"})
+
+	if err := Run(ctx, st, svc, &mockMediaStore{}); err != nil {
+		t.Fatalf("首次 Run: %v", err)
+	}
+
+	// 模拟运营改标题
+	e, err := svc.GetPublishedBySlugLang(ctx, "quote", "quote", "zh")
+	if err != nil {
+		t.Fatalf("取报价页: %v", err)
+	}
+	const custom = "联系我们获取专属方案"
+	if _, err := svc.Update(ctx, e.Content.ID, map[string]any{
+		"title": custom,
+		"slug":  "quote",
+	}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	// 再跑一次 seed
+	if err := Run(ctx, st, svc, &mockMediaStore{}); err != nil {
+		t.Fatalf("再次 Run: %v", err)
+	}
+
+	got, err := svc.GetPublishedBySlugLang(ctx, "quote", "quote", "zh")
+	if err != nil {
+		t.Fatalf("再次取报价页: %v", err)
+	}
+	if got.Content.Title != custom {
+		t.Errorf("seed 覆盖了运营修改的标题：期望 %q，实际 %q", custom, got.Content.Title)
+	}
+}
+
+// TestSeedQuotePageTranslationGroup 中英文必须同属一个翻译组（hreflang 依赖此）。
+func TestSeedQuotePageTranslationGroup(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("DULIZHAN_SEED_NO_DOWNLOAD", "1")
+	st, _ := sqlite.Open(":memory:")
+	svc := content.New(st, schema.NewRegistry(), []string{"zh", "en"})
+
+	if err := Run(ctx, st, svc, &mockMediaStore{}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	zh, err := svc.GetPublishedBySlugLang(ctx, "quote", "quote", "zh")
+	if err != nil {
+		t.Fatalf("zh: %v", err)
+	}
+	en, err := svc.GetPublishedBySlugLang(ctx, "quote", "quote", "en")
+	if err != nil {
+		t.Fatalf("en: %v", err)
+	}
+	if zh.Content.ContentID != en.Content.ContentID {
+		t.Errorf("中英文应在同一翻译组：zh=%s en=%s", zh.Content.ContentID, en.Content.ContentID)
+	}
+}

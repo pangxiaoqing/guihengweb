@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -42,6 +43,15 @@ func Open(dsn string) (*Store, error) {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	if err := migrateCategoriesNameEn(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	if err := migrateCategoriesDescriptionEn(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	// TASK-08：询盘软删除字段（inquiry_activity_logs 表在 schema 里已随建表脚本创建）。
+	if err := migrateInquiriesSoftDelete(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
@@ -456,6 +466,36 @@ func (r *contentRepo) ListByCategories(ctx context.Context, typeName, lang strin
 	return out, rows.Err()
 }
 
+// ListPublishedPayloadsByCategories 一次查询取回多个分类下已发布内容的 payload，
+// 按发布时间倒序（与列表页排序一致），供上层按分类挑第一张可用封面。
+func (r *contentRepo) ListPublishedPayloadsByCategories(ctx context.Context, typeName, lang string, categoryIDs []int64) ([]string, error) {
+	if len(categoryIDs) == 0 {
+		return nil, nil
+	}
+	likes := categoryLikes(categoryIDs)
+	cond := strings.TrimSuffix(strings.Repeat("c.payload LIKE ? OR ", len(likes)), " OR ")
+	args := make([]any, 0, len(likes)+2)
+	args = append(args, typeName, lang)
+	for _, l := range likes {
+		args = append(args, l)
+	}
+	query := "SELECT c.payload FROM content c JOIN content_types t ON t.id = c.content_type_id WHERE t.name=? AND c.lang=? AND c.status='published' AND (" + cond + ") ORDER BY c.published_at DESC, c.id DESC"
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]string, 0)
+	for rows.Next() {
+		var payload string
+		if err := rows.Scan(&payload); err != nil {
+			return nil, err
+		}
+		out = append(out, payload)
+	}
+	return out, rows.Err()
+}
+
 func (r *contentRepo) CountByCategories(ctx context.Context, typeName, lang string, ids []int64) (int, error) {
 	if len(ids) == 0 {
 		return 0, nil
@@ -470,6 +510,55 @@ func (r *contentRepo) CountByCategories(ctx context.Context, typeName, lang stri
 	var n int
 	err := r.db.QueryRowContext(ctx,
 		"SELECT COUNT(*) FROM content c JOIN content_types t ON t.id = c.content_type_id WHERE t.name=? AND c.lang=? AND c.status='published' AND ("+cond+")",
+		args...).Scan(&n)
+	return n, err
+}
+
+// ListByCategoriesAllTypes 跨内容类型按分类集合分页查询已发布内容（分类归档页用）。
+func (r *contentRepo) ListByCategoriesAllTypes(ctx context.Context, lang string, ids []int64, offset, limit int) ([]store.Content, error) {
+	if len(ids) == 0 {
+		return []store.Content{}, nil
+	}
+	likes := categoryLikes(ids)
+	cond := strings.TrimSuffix(strings.Repeat("c.payload LIKE ? OR ", len(likes)), " OR ")
+	args := make([]any, 0, len(likes)+4)
+	args = append(args, lang)
+	for _, l := range likes {
+		args = append(args, l)
+	}
+	args = append(args, limit, offset)
+	query := "SELECT " + contentCols + " FROM content c WHERE c.lang=? AND c.status='published' AND (" + cond + ") ORDER BY c.published_at DESC, c.id DESC LIMIT ? OFFSET ?"
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]store.Content, 0)
+	for rows.Next() {
+		c, err := scanContent(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// CountByCategoriesAllTypes 跨内容类型统计分类集合下已发布内容总数。
+func (r *contentRepo) CountByCategoriesAllTypes(ctx context.Context, lang string, ids []int64) (int, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	likes := categoryLikes(ids)
+	cond := strings.TrimSuffix(strings.Repeat("c.payload LIKE ? OR ", len(likes)), " OR ")
+	args := make([]any, 0, len(likes)+1)
+	args = append(args, lang)
+	for _, l := range likes {
+		args = append(args, l)
+	}
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM content c WHERE c.lang=? AND c.status='published' AND ("+cond+")",
 		args...).Scan(&n)
 	return n, err
 }
@@ -514,6 +603,33 @@ func (r *settingRepo) All(ctx context.Context) (map[string]string, error) {
 		out[k] = v
 	}
 	return out, rows.Err()
+}
+
+// SetBatch 在单个事务内批量 UPSERT。调用方（runtime.Save）已在 WithTx 内，
+// 因此本方法直接使用 r.db（可能是 *sql.Tx），保证全部键原子写入。
+func (r *settingRepo) SetBatch(ctx context.Context, values map[string]string) error {
+	// 固定顺序，避免 map 遍历不确定性导致的测试/日志抖动。
+	keys := make([]string, 0, len(values))
+	for k := range values {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		var exists int
+		if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM settings WHERE key = ?", k).Scan(&exists); err != nil {
+			return err
+		}
+		if exists > 0 {
+			if _, err := r.db.ExecContext(ctx, "UPDATE settings SET value = ? WHERE key = ?", values[k], k); err != nil {
+				return err
+			}
+		} else {
+			if _, err := r.db.ExecContext(ctx, "INSERT INTO settings (key, value) VALUES (?, ?)", k, values[k]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Store) UserRepo() store.UserRepo       { return &userRepo{db: s.db} }
@@ -756,10 +872,12 @@ type categoryRepo struct{ db db }
 
 func (s *Store) CategoryRepo() store.CategoryRepo { return &categoryRepo{db: s.db} }
 
+func (s *Store) InquiryRepo() store.InquiryRepo { return &inquiryRepo{db: s.db} }
+
 func itoa64(id int64) string { return strconv.FormatInt(id, 10) }
 
 func (r *categoryRepo) List(ctx context.Context) ([]store.Category, error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, parent_id, name, name_en, slug, description, created_at FROM categories ORDER BY id")
+	rows, err := r.db.QueryContext(ctx, "SELECT id, parent_id, name, name_en, slug, description, description_en, created_at FROM categories ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
@@ -776,18 +894,18 @@ func (r *categoryRepo) List(ctx context.Context) ([]store.Category, error) {
 }
 
 func (r *categoryRepo) GetByID(ctx context.Context, id int64) (store.Category, error) {
-	return scanCategory(r.db.QueryRowContext(ctx, "SELECT id, parent_id, name, name_en, slug, description, created_at FROM categories WHERE id = ?", id))
+	return scanCategory(r.db.QueryRowContext(ctx, "SELECT id, parent_id, name, name_en, slug, description, description_en, created_at FROM categories WHERE id = ?", id))
 }
 
 func (r *categoryRepo) GetBySlug(ctx context.Context, slug string) (store.Category, error) {
-	return scanCategory(r.db.QueryRowContext(ctx, "SELECT id, parent_id, name, name_en, slug, description, created_at FROM categories WHERE slug = ?", slug))
+	return scanCategory(r.db.QueryRowContext(ctx, "SELECT id, parent_id, name, name_en, slug, description, description_en, created_at FROM categories WHERE slug = ?", slug))
 }
 
 func (r *categoryRepo) Create(ctx context.Context, c *store.Category) error {
 	c.CreatedAt = time.Now().UTC()
 	res, err := r.db.ExecContext(ctx,
-		"INSERT INTO categories (name, name_en, slug, description, created_at, parent_id) VALUES (?,?,?,?,?,?)",
-		c.Name, c.NameEn, c.Slug, c.Description, c.CreatedAt.Format(tsLayout), c.ParentID)
+		"INSERT INTO categories (name, name_en, slug, description, description_en, created_at, parent_id) VALUES (?,?,?,?,?,?,?)",
+		c.Name, c.NameEn, c.Slug, c.Description, c.DescriptionEn, c.CreatedAt.Format(tsLayout), c.ParentID)
 	if err != nil {
 		return wrapUnique(err, "分类 slug 已存在")
 	}
@@ -796,8 +914,8 @@ func (r *categoryRepo) Create(ctx context.Context, c *store.Category) error {
 }
 
 func (r *categoryRepo) Update(ctx context.Context, c *store.Category) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE categories SET name=?, name_en=?, slug=?, description=?, parent_id=? WHERE id=?",
-		c.Name, c.NameEn, c.Slug, c.Description, c.ParentID, c.ID)
+	_, err := r.db.ExecContext(ctx, "UPDATE categories SET name=?, name_en=?, slug=?, description=?, description_en=?, parent_id=? WHERE id=?",
+		c.Name, c.NameEn, c.Slug, c.Description, c.DescriptionEn, c.ParentID, c.ID)
 	return wrapUnique(err, "分类 slug 已存在")
 }
 
@@ -821,7 +939,7 @@ func (r *categoryRepo) CountContentByLang(ctx context.Context, id int64, lang st
 }
 
 func (r *categoryRepo) ListChildren(ctx context.Context, parentID int64) ([]store.Category, error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, parent_id, name, name_en, slug, description, created_at FROM categories WHERE parent_id = ? ORDER BY id", parentID)
+	rows, err := r.db.QueryContext(ctx, "SELECT id, parent_id, name, name_en, slug, description, description_en, created_at FROM categories WHERE parent_id = ? ORDER BY id", parentID)
 	if err != nil {
 		return nil, err
 	}
@@ -845,7 +963,7 @@ func (r *categoryRepo) Descendants(ctx context.Context, id int64) ([]store.Categ
 			UNION ALL
 			SELECT c.id FROM categories c JOIN descs d ON c.parent_id = d.id
 		)
-		SELECT c.id, c.parent_id, c.name, c.name_en, c.slug, c.description, c.created_at
+		SELECT c.id, c.parent_id, c.name, c.name_en, c.slug, c.description, c.description_en, c.created_at
 		FROM categories c JOIN descs d ON c.id = d.id ORDER BY c.id`, id)
 	if err != nil {
 		return nil, err
@@ -865,7 +983,7 @@ func (r *categoryRepo) Descendants(ctx context.Context, id int64) ([]store.Categ
 func scanCategory(row interface{ Scan(...any) error }) (store.Category, error) {
 	var c store.Category
 	var created string
-	err := row.Scan(&c.ID, &c.ParentID, &c.Name, &c.NameEn, &c.Slug, &c.Description, &created)
+	err := row.Scan(&c.ID, &c.ParentID, &c.Name, &c.NameEn, &c.Slug, &c.Description, &c.DescriptionEn, &created)
 	if err != nil {
 		return c, wrapErr(err)
 	}

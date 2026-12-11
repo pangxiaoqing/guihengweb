@@ -21,6 +21,8 @@ var AllPerms = []string{
 	"content.read", "content.write", "content.publish", "content.delete",
 	"content_types.manage", "media.upload", "media.delete",
 	"menus.manage", "settings.manage", "users.manage", "roles.manage",
+	// TASK-07：询盘。read 只看，manage 可改状态/备注/删除/导出。
+	"inquiry.read", "inquiry.manage",
 }
 
 type UserSession struct {

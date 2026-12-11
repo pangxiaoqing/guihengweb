@@ -5,6 +5,7 @@ templates:
   list: templates/list.html
   single: templates/single.html
   contact: templates/contact.html
+  quote: templates/quote.html
 partials:
   - templates/partials/nav.html
   - templates/partials/footer.html
@@ -12,6 +13,7 @@ type_map:
   article: single
   page: single
   contact: contact
+  quote: quote
 fields:
   - text
   - textarea

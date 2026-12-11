@@ -15,6 +15,7 @@ import (
 	"dulizhan/internal/content"
 	"dulizhan/internal/i18n"
 	"dulizhan/internal/media"
+	"dulizhan/internal/runtime"
 	"dulizhan/internal/schema"
 	"dulizhan/internal/seed"
 	"dulizhan/internal/server"
@@ -96,7 +97,14 @@ func main() {
 	}
 
 	loader := theme.NewLoader(cfg.Site.ThemesDir, reg, cfg.Server.Debug)
-	srv, err := server.New(cfg, st, svc, reg, loader, authSvc, med)
+	// RuntimeConfig：统一运行时配置入口（TASK-05-C）。主题定位器供 QR 路径校验使用。
+	runtime.SetThemeLocators(cfg.Site.ThemesDir, cfg.Site.Theme)
+	rc, err := runtime.New(cfg, st)
+	if err != nil {
+		slog.Error("初始化运行时配置失败", "error", err)
+		os.Exit(1)
+	}
+	srv, err := server.New(cfg, rc, st, svc, reg, loader, authSvc, med)
 	if err != nil {
 		slog.Error("初始化服务器失败", "error", err)
 		os.Exit(1)

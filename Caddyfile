@@ -1,0 +1,8 @@
+www.industrialsteamgenerator.com {
+    redir https://industrialsteamgenerator.com{uri} permanent
+}
+
+industrialsteamgenerator.com {
+    encode zstd gzip
+    reverse_proxy cms:8080
+}

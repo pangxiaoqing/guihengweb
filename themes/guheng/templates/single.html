@@ -1,0 +1,43 @@
+{{define "head"}}
+<link rel="stylesheet" href="{{asset "/css/main.css"}}">
+{{end}}
+{{define "body"}}
+{{template "nav" .}}
+<main>
+  <section class="block">
+    <div class="wrap">
+      <article class="entry">
+        {{if .EntryCategory}}
+        <div class="entry-category">
+          {{if .EntryCategoryURL}}<a href="{{.EntryCategoryURL}}">{{.EntryCategory}}</a>{{else}}{{.EntryCategory}}{{end}}
+        </div>
+        {{end}}
+        <h1>{{.Entry.Content.Title}}</h1>
+        {{if .Entry.Content.PublishedAt}}
+        <div class="entry-meta">
+          <time class="entry-date">{{t .Lang "detail_published"}} {{.Entry.Content.PublishedAt.Format "2006-01-02"}}</time>
+        </div>
+        {{end}}
+        {{range $name, $field := .Entry.Fields}}
+          {{if eq $name "cover"}}
+            {{if $field}}<img class="entry-cover" src="{{media $field}}" alt="{{$.Entry.Content.Title}}">{{end}}
+          {{end}}
+        {{end}}
+        <div class="entry-content">
+          {{range $name, $field := .Entry.Fields}}
+            {{if eq $name "content"}}{{raw $field}}{{end}}
+          {{end}}
+        </div>
+      </article>
+    </div>
+  </section>
+  <section class="cta-band">
+    <div class="wrap">
+      <h2>{{t .Lang "detail_contact_cta"}}</h2>
+      <a class="pill" href="{{typeURL .Lang "quote"}}">{{t .Lang "cta_btn"}} <span>→</span></a>
+    </div>
+  </section>
+</main>
+{{template "footer" .}}
+<script src="{{asset "/js/main.js"}}"></script>
+{{end}}

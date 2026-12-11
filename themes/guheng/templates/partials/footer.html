@@ -1,0 +1,18 @@
+{{define "footer"}}
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    {{$products := menu . "footer_products"}}
+    {{if $products}}<section><span class="foot-heading">{{t $.Lang "footer_products"}}</span><div class="foot-links">{{range $products}}<a href="{{.URL}}">{{.Label}}</a>{{end}}</div></section>{{end}}
+    {{$industries := menu . "footer_industries"}}
+    {{if $industries}}<section><span class="foot-heading">{{t $.Lang "footer_industries"}}</span><div class="foot-links">{{range $industries}}<a href="{{.URL}}">{{.Label}}</a>{{end}}</div></section>{{end}}
+    {{$services := menu . "footer_services"}}
+    {{if $services}}<section><span class="foot-heading">{{t $.Lang "footer_services"}}</span><div class="foot-links">{{range $services}}<a href="{{.URL}}">{{.Label}}</a>{{end}}</div></section>{{end}}
+    {{$about := menu . "footer_about"}}
+    {{if $about}}<section><span class="foot-heading">{{t $.Lang "footer_about"}}</span><div class="foot-links">{{range $about}}<a href="{{.URL}}">{{.Label}}</a>{{end}}</div></section>{{end}}
+  </div>
+  <div class="legal wrap">
+    <p>© {{.Site.Name}} · {{t .Lang "copyright"}}</p>
+    <div><a href="{{typeURL .Lang "quote"}}">{{t .Lang "hero_cta"}}</a></div>
+  </div>
+</footer>
+{{end}}

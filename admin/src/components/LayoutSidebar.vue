@@ -4,6 +4,7 @@ import { useAuthStore } from '../stores/auth'
 const auth = useAuthStore()
 const menus = [
   { path: '/', label: '仪表盘', adminOnly: false },
+  { path: '/inquiries', label: '询盘管理', adminOnly: false },
   { path: '/content', label: '内容管理', adminOnly: false },
   { path: '/media', label: '媒体库', adminOnly: false },
   { path: '/menus', label: '菜单管理', adminOnly: false },

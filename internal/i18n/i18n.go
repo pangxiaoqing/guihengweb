@@ -92,11 +92,18 @@ func (r *Registry) ResolvePath(path string) (string, []string) {
 	return lang, segs
 }
 
-// URLPath 生成某语言下的路径（rest 以 / 开头或空串）。
+// URLPath 生成某语言下的规范路径（rest 以 / 开头或为空串）。
+//
+// 规范规则（TASK-04）：
+//   - 默认语言且 prefix_default_lang=false：不加前缀，根路径为 "/"；
+//   - 需要前缀："/" + lang + rest，根路径为 "/" + lang（不再补尾斜杠，
+//     否则 canonical 会指向一个会被 301 掉的地址）；
+//   - rest 先归一化：折叠重复斜杠、去掉多余尾斜杠，避免出现 "//" 与 "/x/"。
 func (r *Registry) URLPath(lang, rest string) string {
 	if !r.IsValid(lang) {
 		lang = r.def
 	}
+	rest = normalizeRest(rest)
 	if lang == r.def && !r.prefixDefault {
 		if rest == "" {
 			return "/"
@@ -104,7 +111,27 @@ func (r *Registry) URLPath(lang, rest string) string {
 		return rest
 	}
 	if rest == "" {
-		return "/" + lang + "/"
+		return "/" + lang
 	}
 	return "/" + lang + rest
+}
+
+// normalizeRest 把 rest 归一为「空串（表示根）」或「以单个 / 开头、无尾斜杠、无重复斜杠」。
+func normalizeRest(rest string) string {
+	if rest == "" {
+		return ""
+	}
+	for strings.Contains(rest, "//") {
+		rest = strings.ReplaceAll(rest, "//", "/")
+	}
+	if !strings.HasPrefix(rest, "/") {
+		rest = "/" + rest
+	}
+	if len(rest) > 1 {
+		rest = strings.TrimRight(rest, "/")
+	}
+	if rest == "" || rest == "/" {
+		return ""
+	}
+	return rest
 }

@@ -16,6 +16,8 @@ const router = createRouter({
         { path: 'content/new', name: 'content-new', component: () => import('../views/ContentEditView.vue'), meta: { auth: true } },
         { path: 'content/:id', name: 'content-edit', component: () => import('../views/ContentEditView.vue'), meta: { auth: true } },
         { path: 'media', name: 'media', component: () => import('../views/MediaLibraryView.vue'), meta: { auth: true } },
+        // 询盘管理（TASK-08）：author 角色默认没有 inquiry.read，进页面会拿到空态而非白屏。
+        { path: 'inquiries', name: 'inquiries', component: () => import('../views/InquiryView.vue'), meta: { auth: true } },
         { path: 'menus', name: 'menus', component: () => import('../views/MenuManageView.vue'), meta: { auth: true } },
         { path: 'content-types', name: 'content-types', component: () => import('../views/ContentTypesView.vue'), meta: { auth: true, adminOnly: false } },
         { path: 'settings', name: 'settings', component: () => import('../views/SettingsView.vue'), meta: { auth: true, adminOnly: true } },

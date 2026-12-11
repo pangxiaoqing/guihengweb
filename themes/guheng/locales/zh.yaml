@@ -1,0 +1,111 @@
+home: 首页
+menu_label: 菜单
+submenu_label: 子菜单
+breadcrumb_label: 面包屑
+pages_label: 页面
+articles: 文章
+latest: 最新发布
+no_content: 暂无内容
+products: 产品中心
+news: 新闻动态
+view_more: 查看详情
+learn_more: 了解更多
+about: 关于我们
+contact: 联系我们
+hero_title: 工业蒸汽发生器专业制造商
+hero_sub: 为食品、制药、化工等行业提供稳定可靠的蒸汽解决方案
+hero_cta: 获取报价
+products_sub: 核心设备与应用方案
+news_sub: 行业资讯与公司动态
+follow_us: 关注我们
+contact_address: 地址
+contact_phone: 电话
+contact_email: 邮箱
+contact_hours: 营业时间
+contact_map_placeholder: 地图
+copyright: 保留所有权利
+brand_tagline: 专业蒸汽解决方案
+
+# 首页板块
+spotlight_title: 产品与服务聚焦
+spotlight_sub: 从设备选型到系统优化，我们提供完整的蒸汽支持
+sustain_title: 可持续与节能
+sustain_h3: 您在热能脱碳与蒸汽系统优化上的长期合作伙伴
+sustain_p: 通往净零排放的定制化路径
+sustain_cta: 了解更多
+industry_title: 您的行业是我们优先关注的方向
+focus_title: 聚焦
+focus_sub: 技术洞察与实用指南
+digital_title: 面向工业蒸汽系统的数字化方案
+digital_cta: 了解数字化方案
+solutions_title: 解决方案
+solutions_sub: 按行业与工况快速定位适合的设备组合
+solutions_cta: 查看全部方案
+knowledge_title: 知识分享
+knowledge_sub: 来自我们蒸汽专家的实践洞察
+knowledge_cta: 阅读最新文章
+cta_title: 需要一份针对性的方案？
+cta_sub: 告诉我们您的蒸汽需求，工程师将在 1 个工作日内回复
+cta_btn: 提交询盘
+
+# 列表页
+list_all: 全部
+list_empty: 暂无内容
+list_sub: 共 {{.Total}} 条内容
+
+# 详情页
+detail_published: 发布于
+detail_related: 相关内容
+detail_contact_cta: 需要技术建议？联系我们
+
+# 报价页
+quote_title: 获取报价
+quote_sub: 告诉我们您的蒸汽需求，我们会提供针对性方案。
+quote_name: 姓名
+quote_company: 公司名称
+quote_email: 邮箱
+quote_country: 国家 / 地区
+quote_industry: 所属行业
+quote_product: 产品类型
+quote_capacity: 需求蒸发量
+quote_pressure: 需求压力
+quote_fuel: 燃料类型
+quote_application: 应用场景
+quote_timeline: 采购时间
+quote_message: 补充说明
+quote_submit: 提交询盘
+quote_sending: 提交中...
+quote_success: 提交成功，我们的工程师将在 1 个工作日内与您联系。
+quote_error: 提交失败，请稍后重试或直接邮件联系我们。
+quote_required: 必填
+quote_optional: 选填
+quote_placeholder_name: 张三
+quote_placeholder_company: 您的公司名称
+quote_placeholder_email: you@company.com
+quote_placeholder_country: 中国
+quote_placeholder_capacity: 例如 500 kg/h
+quote_placeholder_pressure: 例如 0.7 MPa
+quote_placeholder_application: 例如 杀菌、烘干、发酵
+quote_placeholder_message: 蒸发量、现场条件，或任何想了解的问题。
+quote_trust_1: 1 个工作日内回复
+quote_trust_2: 工程师方案，不是产品目录
+quote_trust_3: 信息仅用于本次询价
+quote_fuel_electric: 电加热
+quote_fuel_gas: 燃气
+quote_fuel_biomass: 生物质
+quote_fuel_oil: 燃油
+quote_fuel_other: 其他
+quote_timeline_immediate: 立即启动
+quote_timeline_1_3m: 1-3 个月
+quote_timeline_3_6m: 3-6 个月
+quote_timeline_6m: 6 个月以后
+
+# 页脚
+footer_products: 产品
+footer_industries: 行业
+footer_services: 服务
+footer_about: 关于贵恒
+footer_rights: 保留所有权利
+footer_privacy: 隐私政策
+footer_terms: 条款
+footer_lang: 语言

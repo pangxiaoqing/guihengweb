@@ -68,6 +68,22 @@ func Run(ctx context.Context, st store.Store, svc *content.Service, med media.Me
 		}
 	}
 
+	// quote 是询盘表单页（TASK-08 纳入 seed）。字段与 contact 同样走"标题+别名"，
+	// 表单本身由主题模板 quote.html 渲染，内容只负责页面存在与标题。
+	quote := schema.ContentType{
+		Name:  "quote",
+		Label: "获取报价",
+		Fields: []schema.Field{
+			{Name: "title", Label: "标题", Type: schema.TypeText, Required: true, Indexed: true, Translatable: true},
+			{Name: "slug", Label: "别名", Type: schema.TypeSlug, Translatable: true},
+		},
+	}
+	if _, err := svc.GetType(ctx, "quote"); err != nil {
+		if err := svc.CreateType(ctx, &quote); err != nil {
+			return fmt.Errorf("创建内容类型 quote: %w", err)
+		}
+	}
+
 	// 建分类、演示文章与菜单（hello-zh/en 演示文章在分类建好后创建，见下）
 	if err := seedDemoData(ctx, st, svc, med); err != nil {
 		return err
@@ -247,6 +263,11 @@ func seedDemoData(ctx context.Context, st store.Store, svc *content.Service, med
 		return err
 	}
 
+	// 获取报价单页（zh + en，幂等，TASK-08）
+	if err := seedQuotePage(ctx, svc); err != nil {
+		return err
+	}
+
 	// main 菜单（zh/en 幂等）
 	if err := seedMainMenu(ctx, st, "zh"); err != nil {
 		return err
@@ -377,6 +398,48 @@ func seedContactPage(ctx context.Context, svc *content.Service) error {
 	return svc.SetStatus(ctx, te.Content.ID, "published")
 }
 
+// seedQuotePage 建「获取报价」单页（zh + en，幂等）。
+//
+// 这是官网询盘的入口页。之前它是手工在后台建的，换库部署就会丢失，
+// 于是「后台能看到询盘」和「客户能提交询盘」之间会出现断链。
+//
+// 幂等策略（与 seedContactPage 一致）：
+//   - 先按 slug=quote + lang 查已发布内容，存在即跳过；
+//   - 绝不覆盖运营人员改过的标题——seed 只负责"页面存在"，不负责"内容正确"。
+//
+// 不依赖任何自增 ID：content_id 是业务侧生成的 UUID，跨库稳定。
+func seedQuotePage(ctx context.Context, svc *content.Service) error {
+	// 中文页
+	zh, err := svc.GetPublishedBySlugLang(ctx, "quote", "quote", "zh")
+	if err != nil {
+		e, cerr := svc.Create(ctx, "quote", "zh", map[string]any{
+			"title": "获取报价",
+			"slug":  "quote",
+		}, 0)
+		if cerr != nil {
+			return fmt.Errorf("创建获取报价页: %w", cerr)
+		}
+		if cerr := svc.SetStatus(ctx, e.Content.ID, "published"); cerr != nil {
+			return cerr
+		}
+		zh = e
+	}
+
+	// 英文页：挂到中文页的翻译组下，保证 hreflang 与语言切换正确。
+	// 已存在就跳过，避免重复执行时产生第二条 en 记录。
+	if _, err := svc.GetPublishedBySlugLang(ctx, "quote", "quote", "en"); err == nil {
+		return nil
+	}
+	te, err := svc.CreateTranslation(ctx, "quote", "en", zh.Content.ContentID, map[string]any{
+		"title": "Request a Quote",
+		"slug":  "quote",
+	}, content.Actor{UserID: 0, IsModerator: true})
+	if err != nil {
+		return fmt.Errorf("创建获取报价页英文: %w", err)
+	}
+	return svc.SetStatus(ctx, te.Content.ID, "published")
+}
+
 // firstSentence 取正文第一句作为摘要（剥 HTML 标签的简化版）。
 func firstSentence(s string) string {
 	if i := strings.Index(s, "。"); i > 0 {
@@ -390,8 +453,9 @@ func firstSentence(s string) string {
 // EnsureAuth 幂等创建内置三角色与默认管理员（admin/admin123）。
 func EnsureAuth(ctx context.Context, st store.Store, authSvc *auth.Service) error {
 	roles := map[string][]string{
-		"admin":  {"*"}, // admin 拥有通配权限，绕过所有检查
-		"editor": {"content.*", "content_types.manage", "media.upload", "media.delete", "menus.manage", "settings.manage"},
+		"admin": {"*"}, // admin 拥有通配权限，绕过所有检查
+		// editor 负责日常内容与询盘处理（TASK-07：询盘是运营高频动作，交给 editor）。
+		"editor": {"content.*", "content_types.manage", "media.upload", "media.delete", "menus.manage", "settings.manage", "inquiry.read", "inquiry.manage"},
 		"author": {"content.read", "content.write", "media.upload"},
 	}
 	// 固定创建顺序，保证 admin 始终 id 最小（首个创建）
