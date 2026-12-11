@@ -1323,3 +1323,42 @@ func TestHomeProductCategoryCovers(t *testing.T) {
 		}
 	}
 }
+
+// TestIsEmptyRichText 富文本"视觉空白"判定：
+// 编辑器清空正文后写入的占位标签必须被识别为空，避免模板输出空的 .page-sub 撑高页头。
+func TestIsEmptyRichText(t *testing.T) {
+	cases := []struct {
+		name string
+		in   any
+		want bool
+	}{
+		{"nil", nil, true},
+		{"空串", "", true},
+		{"纯空格", "   \n\t ", true},
+		{"wangEditor 占位", "<p><br></p>", true},
+		{"嵌套占位", "<p><br/></p><p></p>", true},
+		{"空 div 带属性", `<div class="x">  </div>`, true},
+		{"nbsp 占位", "<p>&nbsp;</p>", true},
+		{"数字实体 nbsp", "<p>&#160;</p>", true},
+		{"十六进制实体 nbsp", "<p>&#xa0;</p>", true},
+		{"多个占位段落", "<p><br></p>\n<p><br></p>", true},
+		{"有文字", "<p>你好</p>", false},
+		{"有英文", "<p>Steam</p>", false},
+		{"文字带标签", "<h1>标题</h1><p>正文</p>", false},
+		{"非字符串", 123, false},
+		// 媒体标签必须有视觉产出，不得判空（避免"只放一张图的正文"被整块隐藏）
+		{"只有图片", `<p><img src="/media/a.png"></p>`, false},
+		{"图片带alt", `<p><img src="/media/a.png" alt="设备"></p>`, false},
+		{"图片+图注", `<p><img src="/media/a.png"></p><p>图1 外观</p>`, false},
+		{"视频", `<video src="/media/v.mp4"></video>`, false},
+		{"iframe嵌入", `<iframe src="https://example.com"></iframe>`, false},
+		{"svg图形", `<svg><rect/></svg>`, false},
+		{"audio音频", `<audio src="/media/a.mp3"></audio>`, false},
+		{"picture响应式图", `<picture><source srcset="/a.webp"><img src="/a.png"></picture>`, false},
+	}
+	for _, c := range cases {
+		if got := isEmptyRichText(c.in); got != c.want {
+			t.Errorf("%s: isEmptyRichText(%#v) = %v, 期望 %v", c.name, c.in, got, c.want)
+		}
+	}
+}

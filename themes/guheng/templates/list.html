@@ -4,7 +4,7 @@
 <header class="page-header"><div class="wrap">
 <h1>{{if .EntryCategory}}{{.EntryCategory}}{{else if eq .TypeName "article"}}{{t .Lang "articles"}}{{else if eq .TypeName "page"}}{{t .Lang "pages_label"}}{{else}}{{.TypeName}}{{end}}</h1>
 {{with .CategoryDescription}}<div class="page-sub">{{.}}</div>{{end}}
-{{with index .Blocks "catalog_intro"}}<div class="page-sub">{{raw .Fields.content}}</div>{{end}}
+{{with index .Blocks "catalog_intro"}}{{with .Fields.content}}<div class="page-sub">{{raw .}}</div>{{end}}{{end}}
 </div></header>
 <main{{if and (eq (len .CategoryTrail) 1) (eq (index .CategoryTrail 0).Slug "industries")}} class="industry-overview"{{end}}><section class="block"><div class="wrap">
 {{if .CategoryTrail}}<nav class="breadcrumb" aria-label="{{t .Lang "breadcrumb_label"}}" itemscope itemtype="https://schema.org/BreadcrumbList">

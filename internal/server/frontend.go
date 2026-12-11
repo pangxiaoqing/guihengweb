@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -187,17 +188,62 @@ func (s *Server) renderHome(c *gin.Context, th *theme.Theme, lang string, data *
 }
 
 // loadPageBlocks 仅关联当前语言的已发布页面，缺失的区块不显示。
+// 正文为空（含富文本编辑器清空后残留的 <p><br></p> 等占位标签）时整块跳过，
+// 让模板的 {{with index .Blocks "..."}} 自然失效，避免输出空的 .page-sub 撑高页头。
 func (s *Server) loadPageBlocks(ctx context.Context, th *theme.Theme, data *theme.Data, lang string, slots ...string) {
 	for _, slot := range slots {
 		if slug := th.PageBlocks[slot]; slug != "" {
-			if e, err := s.content.GetPublishedBySlugLang(ctx, "page", slug, lang); err == nil {
-				if data.Blocks == nil {
-					data.Blocks = map[string]content.Entry{}
-				}
-				data.Blocks[slot] = e
+			e, err := s.content.GetPublishedBySlugLang(ctx, "page", slug, lang)
+			if err != nil {
+				continue
 			}
+			// 富文本正文视觉上为空则不注册该区块（模板以区块存在与否决定是否渲染容器）
+			if v, ok := e.Fields["content"]; ok && isEmptyRichText(v) {
+				continue
+			}
+			if data.Blocks == nil {
+				data.Blocks = map[string]content.Entry{}
+			}
+			data.Blocks[slot] = e
 		}
 	}
+}
+
+// 富文本判空用的正则：
+//   - richTextMediaRe 命中"有视觉产出但没有文字"的标签，出现任意一个即不算空
+//   - richTextTagRe 去掉其余全部标签
+//   - richTextBlankRe 去掉不换行空格类实体
+var (
+	richTextMediaRe = regexp.MustCompile(`(?is)<(img|video|audio|iframe|picture|source|svg|canvas|object|embed)\b`)
+	richTextTagRe   = regexp.MustCompile(`(?is)<[^>]*>`)
+	richTextBlankRe = regexp.MustCompile(`(?i)&nbsp;|&#160;|&#xa0;`)
+)
+
+// isEmptyRichText 判断富文本是否为"视觉上空白"。
+// wangEditor 等编辑器清空正文后并不保存空串，而是写入 <p><br></p> 之类的占位标签，
+// 这类值在 Go 侧非空，会让模板误判为"有内容"，进而输出空的 .page-sub 撑高页头。
+//
+// 判空从严：只要含图片/视频/iframe 等媒体标签就保留（这些内容没有文字但有视觉产出），
+// 避免把"只放了一张图的正文"误判为空而整块隐藏。
+func isEmptyRichText(v any) bool {
+	if v == nil {
+		return true
+	}
+	s, ok := v.(string)
+	if !ok {
+		return false // 非字符串字段不处理，交给模板
+	}
+	if strings.TrimSpace(s) == "" {
+		return true
+	}
+	// 有媒体标签 → 一定有视觉内容，直接判非空
+	if richTextMediaRe.MatchString(s) {
+		return false
+	}
+	// 去掉全部标签与不换行空格后仍无可见字符，才视为空
+	s = richTextTagRe.ReplaceAllString(s, "")
+	s = richTextBlankRe.ReplaceAllString(s, "")
+	return strings.TrimSpace(s) == ""
 }
 
 // homeProductCategories 首页产品中心：返回顶级产品分类下的子分类卡片（按分类 id 顺序）。
