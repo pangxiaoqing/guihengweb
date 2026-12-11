@@ -415,7 +415,8 @@ header.site-header {
   gap: 30px 20px;
 }
 
-.sub-categories + .generator-overview { margin-top: 24px; }
+/* 子分类标签与其后的卡片网格/引导文案保持统一间距（不限容器，行业总览与产品总览通用） */
+.sub-categories + :is(.cards, .generator-overview, .section-lead) { margin-top: 32px; }
 .generator-overview article { position: relative; }
 .generator-overview h3 a::after { content: ""; position: absolute; inset: 0; }
 .generator-overview article:focus-within { outline: 2px solid var(--blue); outline-offset: 3px; }

@@ -6,7 +6,7 @@
 {{with .CategoryDescription}}<div class="page-sub">{{.}}</div>{{end}}
 {{with index .Blocks "catalog_intro"}}<div class="page-sub">{{raw .Fields.content}}</div>{{end}}
 </div></header>
-<main><section class="block"><div class="wrap">
+<main{{if and (eq (len .CategoryTrail) 1) (eq (index .CategoryTrail 0).Slug "industries")}} class="industry-overview"{{end}}><section class="block"><div class="wrap">
 {{if .CategoryTrail}}<nav class="breadcrumb" aria-label="{{t .Lang "breadcrumb_label"}}" itemscope itemtype="https://schema.org/BreadcrumbList">
 <span itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a href="{{home .Lang}}" itemprop="item"><span itemprop="name">{{t .Lang "home"}}</span></a><meta itemprop="position" content="1"></span>
 {{range .CategoryTrail}} › <span itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="{{.URL}}"><span itemprop="name">{{.Name}}</span></a><meta itemprop="position" content="{{.Position}}"></span>{{end}}</nav>{{end}}
